@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# 需要执行安装脚本的依赖，显式放行
+# pnpm 11 起由 allowBuilds 取代 onlyBuiltDependencies
+allowBuilds:
+  electron: true
+  esbuild: true
+  # better-sqlite3 在 Electron 中运行需要 Electron ABI 的产物，
+  # 而源码编译依赖 Python / MSVC 工具链，这里改用 scripts/fetch-sqlite-prebuild.mjs
+  # 从镜像拉取预编译产物，因此关闭其默认安装脚本。
+  better-sqlite3: false

@@ -1,0 +1,38 @@
+appId: com.minicoding.desktop
+productName: mini-coding
+
+directories:
+  output: dist-app
+  buildResources: build
+
+# 渲染层与主进程都已经由 electron-vite 打进 out/，运行时只需要 better-sqlite3。
+# 工作区内的包已被打进产物（在 package.json 里归到 devDependencies），不会被打包进来。
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+
+# better-sqlite3 的 Electron ABI 产物由 pnpm setup:native 准备，
+# 本地重编需要 Python / MSVC 工具链，因此关掉 electron-builder 的重建
+npmRebuild: false
+
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+
+win:
+  target:
+    - nsis
+  artifactName: ${productName}-${version}-setup.${ext}
+  # 用 build/icon.png（512x512），electron-builder 会自行转成 ico
+  icon: build/icon.png
+  # 打开后会把图标与版本信息写进 exe。这一步需要解压 winCodeSign，其中含 macOS 的
+  # 软链接，没有开发者模式或管理员权限时解压会失败，本机不具备该权限，因此保持关闭；
+  # 安装包与快捷方式仍然使用上面指定的图标。
+  signAndEditExecutable: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: mini-coding

@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { AlertCircle, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
+import type { FilePreview } from '@mini-coding/shared'
+import { cn } from '@renderer/lib/cn'
+import { usePreviewStore } from '@renderer/stores/preview'
+import { Markdown } from '@renderer/features/chat/Markdown'
+
+type PanelState = { status: 'loading' } | { status: 'done'; preview: FilePreview }
+
+/** 右侧预览区：由对话里的「预览」按钮唤起，左边缘可拖拽调整宽度 */
+export function PreviewPanel() {
+  const path = usePreviewStore((state) => state.path)
+  const root = usePreviewStore((state) => state.root)
+  const width = usePreviewStore((state) => state.width)
+  const setWidth = usePreviewStore((state) => state.setWidth)
+  const close = usePreviewStore((state) => state.close)
+
+  const [state, setState] = useState<PanelState>({ status: 'loading' })
+  const [dragging, setDragging] = useState(false)
+
+  useEffect(() => {
+    if (!path) return
+
+    let alive = true
+    setState({ status: 'loading' })
+    void window.api.file
+      .preview(root ? { path, root } : { path })
+      .then((preview) => {
+        if (alive) setState({ status: 'done', preview })
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [path, root])
+
+  /** 拖左边缘：往左拖变宽 */
+  function handleResizeStart(event: React.PointerEvent<HTMLDivElement>): void {
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = width
+    setDragging(true)
+
+    function onMove(moveEvent: PointerEvent): void {
+      setWidth(startWidth - (moveEvent.clientX - startX))
+    }
+
+    function onUp(): void {
+      setDragging(false)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  const preview = state.status === 'done' ? state.preview : null
+
+  return (
+    <motion.aside
+      role="complementary"
+      aria-label="预览"
+      initial={{ width: 0, opacity: 0 }}
+      animate={{ width, opacity: 1 }}
+      exit={{ width: 0, opacity: 0 }}
+      transition={{ duration: dragging ? 0 : 0.18, ease: 'easeOut' }}
+      className="relative flex shrink-0 flex-col overflow-hidden border-l border-border bg-surface-raised"
+    >
+      {/* 宽度在动画结束后才由内层固定，拖拽时不会被裁切 */}
+      <div className="flex h-full min-h-0 flex-col" style={{ width }}>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整预览宽度"
+          onPointerDown={handleResizeStart}
+          className={cn(
+            'absolute left-0 top-0 z-10 h-full w-1.5 cursor-col-resize transition-colors',
+            dragging ? 'bg-primary/60' : 'hover:bg-primary/40'
+          )}
+        />
+
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium">{preview?.name ?? '预览'}</p>
+            {preview && (
+              <p className="truncate text-[11px] text-fg-muted" title={preview.path}>
+                {preview.path}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label="关闭预览"
+            title="关闭预览"
+            onClick={close}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            <X size={14} />
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-auto">
+          {state.status === 'loading' && (
+            <div className="flex h-full items-center justify-center gap-2 text-xs text-fg-muted">
+              <Loader2 size={14} className="animate-spin" />
+              正在读取…
+            </div>
+          )}
+
+          {preview && <PreviewBody preview={preview} />}
+        </div>
+      </div>
+    </motion.aside>
+  )
+}
+
+function PreviewBody({ preview }: { preview: FilePreview }) {
+  if (preview.error) {
+    return (
+      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+        {preview.kind === 'image' ? (
+          <ImageOff size={18} className="text-fg-muted" />
+        ) : (
+          <FileQuestion size={18} className="text-fg-muted" />
+        )}
+        <p className="text-sm">无法预览</p>
+        <p className="text-xs text-fg-muted">{preview.error}</p>
+      </div>
+    )
+  }
+
+  // 页面与 PDF 走自定义协议加载：页面给脚本能力但不给 same-origin，
+  // 因此它能正常渲染，却拿不到应用自己的接口
+  if ((preview.kind === 'html' || preview.kind === 'pdf') && preview.url) {
+    return (
+      <iframe
+        key={preview.url}
+        title={preview.name}
+        src={preview.url}
+        sandbox={preview.kind === 'html' ? 'allow-scripts' : undefined}
+        className="h-full w-full border-0 bg-white"
+      />
+    )
+  }
+
+  if (preview.kind === 'image' && preview.dataUrl) {
+    return (
+      <div className="flex items-center justify-center p-4">
+        <img src={preview.dataUrl} alt={preview.name} className="max-w-full rounded" />
+      </div>
+    )
+  }
+
+  if (preview.kind === 'markdown' && preview.content !== null) {
+    return (
+      <div className="p-4">
+        <Markdown content={preview.content} />
+        {preview.truncated && <TruncatedNote />}
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-3">
+      <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-fg-muted">
+        {preview.content}
+      </pre>
+      {preview.truncated && <TruncatedNote />}
+    </div>
+  )
+}
+
+/** 大文件只展示开头部分时的提示 */
+function TruncatedNote() {
+  return (
+    <p className="mt-3 flex items-center gap-1.5 text-[11px] text-amber-400">
+      <AlertCircle size={12} />
+      文件较大，仅展示开头部分
+    </p>
+  )
+}

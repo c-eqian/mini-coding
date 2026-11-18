@@ -1,0 +1,115 @@
+import { z } from 'zod'
+
+/** 压缩设置：阈值与保留轮数都按估算 token 与消息轮数计 */
+export const compactionSettingsSchema = z.object({
+  /** 关掉之后只保留「立即压缩」这个手动入口 */
+  enabled: z.boolean(),
+  /** 估算 token 超过这个值就压缩 */
+  threshold: z.number().int().min(1000).max(2_000_000),
+  /** 最近多少轮原样保留 */
+  keepRecentTurns: z.number().int().min(1).max(50),
+  /** 总结用的模型连接；为空表示用当前会话的模型 */
+  summaryModelConfigId: z.string().nullable(),
+  summaryModel: z.string().nullable()
+})
+
+export type CompactionSettings = z.infer<typeof compactionSettingsSchema>
+
+/** 压缩状态：设置 + 当前这条会话压缩到哪一步 */
+export const compactionStateSchema = z.object({
+  settings: compactionSettingsSchema,
+  /** 摘要覆盖到哪条消息为止 */
+  throughMessageId: z.string().nullable(),
+  summary: z.string().nullable(),
+  /** 上一次压缩了多少条消息 */
+  compressedCount: z.number(),
+  /** 摘要的生成时间 */
+  updatedAt: z.number().nullable(),
+  /** 当前发给模型的上下文估算 token 数（含系统提示与摘要） */
+  estimatedTokens: z.number()
+})
+
+export type CompactionState = z.infer<typeof compactionStateSchema>
+
+export const compactionStateInputSchema = z.object({
+  /** 没有会话时也能读到设置 */
+  sessionId: z.string().min(1).nullable()
+})
+
+export type CompactionStateInput = z.infer<typeof compactionStateInputSchema>
+
+export const compactionRunInputSchema = z.object({
+  sessionId: z.string().min(1)
+})
+
+export type CompactionRunInput = z.infer<typeof compactionRunInputSchema>
+
+/** 手动压缩的结果；没压缩时 reason 说明原因 */
+export const compactionResultSchema = z.object({
+  compacted: z.boolean(),
+  reason: z.string().nullable(),
+  /** 本次压缩覆盖的消息条数 */
+  compressedCount: z.number(),
+  state: compactionStateSchema
+})
+
+export type CompactionResult = z.infer<typeof compactionResultSchema>
+
+/** 记忆：项目根目录下的 .mini-coding/memory.md */
+export const memoryViewSchema = z.object({
+  /** 当前项目目录；没有项目时为 null */
+  projectPath: z.string().nullable(),
+  /** 记忆文件路径；没有项目时为 null */
+  path: z.string().nullable(),
+  /** 总开关，关掉之后不再自动沉淀也不再注入 */
+  enabled: z.boolean(),
+  /** 文件原文 */
+  content: z.string(),
+  /** 解析出来的条目 */
+  entries: z.array(z.string()),
+  /** 读取失败时的说明，例如没有项目 */
+  error: z.string().nullable()
+})
+
+export type MemoryView = z.infer<typeof memoryViewSchema>
+
+export const memoryInputSchema = z.object({
+  projectPath: z.string().min(1)
+})
+
+export type MemoryInput = z.infer<typeof memoryInputSchema>
+
+export const memorySaveInputSchema = z.object({
+  projectPath: z.string().min(1),
+  content: z.string()
+})
+
+export type MemorySaveInput = z.infer<typeof memorySaveInputSchema>
+
+export const memoryEnabledInputSchema = z.object({
+  enabled: z.boolean(),
+  /** 顺带带上项目目录，主进程可以直接返回这个项目的视图 */
+  projectPath: z.string().nullable().optional()
+})
+
+export type MemoryEnabledInput = z.infer<typeof memoryEnabledInputSchema>
+
+/** 记忆文件的标题行，写入与解析都以它为准 */
+export const MEMORY_HEADING = '# 项目记忆'
+
+/** 解析记忆文件里的条目，只认 `- ` 开头的行 */
+export function parseMemoryEntries(content: string): string[] {
+  return content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2).trim())
+    .filter(Boolean)
+}
+
+/** 按统一格式渲染记忆文件 */
+export function renderMemoryContent(entries: string[]): string {
+  if (entries.length === 0) return `${MEMORY_HEADING}\n`
+
+  return `${MEMORY_HEADING}\n\n${entries.map((entry) => `- ${entry}`).join('\n')}\n`
+}

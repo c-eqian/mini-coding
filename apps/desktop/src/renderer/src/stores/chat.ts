@@ -1,0 +1,345 @@
+import { create } from 'zustand'
+import type {
+  AgentStreamEvent,
+  Message,
+  PermissionDecision,
+  PermissionRequest,
+  Session
+} from '@mini-coding/shared'
+
+export type ToolCallStatus = 'running' | 'awaiting-permission' | 'success' | 'error' | 'denied'
+
+/** 一次工具调用在界面上的进行状态 */
+export interface ToolCallProgress {
+  callId: string
+  name: string
+  /** 模型给出的原始参数 JSON */
+  arguments: string
+  status: ToolCallStatus
+  output: string
+}
+
+/** 正在生成中的回答，逐字累积 */
+interface Draft {
+  runId: string
+  /** 本轮开始时间，界面据此显示已用时 */
+  startedAt: number
+  content: string
+  reasoning: string
+  /** 本轮依次发起的工具调用，具体状态在 toolProgress 里 */
+  callIds: string[]
+  /** 生成失败时的原因；有值表示这一轮没有产出结果 */
+  error: string | null
+}
+
+interface ChatState {
+  sessionId: string | null
+  sessionTitle: string | null
+  /** 当前使用的模型连接 */
+  modelConfigId: string | null
+  /** 当前使用的具体模型 */
+  model: string | null
+  messages: Message[]
+  draft: Draft | null
+  /**
+   * callId -> 实时状态。
+   * 独立于 draft 而存在：每轮结束时 draft 会重置，但工具卡片还要继续反映进度。
+   */
+  toolProgress: Record<string, ToolCallProgress>
+  /** 等待用户确认的工具调用 */
+  permission: PermissionRequest | null
+  loading: boolean
+  init: () => Promise<void>
+  /** 切换到指定会话；传 null 表示当前没有会话 */
+  openSession: (session: Session | null) => Promise<void>
+  setSessionTitle: (title: string) => void
+  /** 切换当前模型，若已有会话则一并记住 */
+  setModel: (modelConfigId: string, model: string) => Promise<void>
+  send: (prompt: string, skillIds?: string[]) => Promise<void>
+  /** 复用历史里最后一条用户消息重新生成 */
+  retry: () => Promise<void>
+  stop: () => Promise<void>
+  respondPermission: (decision: PermissionDecision) => Promise<void>
+  /** 从某条消息回退，之后的内容隐藏 */
+  rewind: (messageId: string) => Promise<void>
+  /** 取消回退，恢复被隐藏的内容 */
+  restore: () => Promise<void>
+  dismissError: () => void
+}
+
+function createDraft(): Draft {
+  return {
+    runId: '',
+    startedAt: Date.now(),
+    content: '',
+    reasoning: '',
+    callIds: [],
+    error: null
+  }
+}
+
+let unsubscribe: (() => void) | null = null
+
+/** 本地占位消息，等主进程落库后用真实数据整体替换 */
+function createLocalMessage(sessionId: string, content: string): Message {
+  return {
+    id: `local-${Date.now()}`,
+    sessionId,
+    role: 'user',
+    content,
+    reasoning: null,
+    toolCalls: null,
+    toolCallId: null,
+    toolStatus: null,
+    usage: null,
+    hidden: false,
+    createdAt: Date.now()
+  }
+}
+
+/** 合并某次工具调用的进度，缺省字段从已有状态或模型给的信息补齐 */
+function mergeProgress(
+  progress: Record<string, ToolCallProgress>,
+  patch: Partial<ToolCallProgress> & { callId: string }
+): Record<string, ToolCallProgress> {
+  const current = progress[patch.callId]
+
+  return {
+    ...progress,
+    [patch.callId]: {
+      callId: patch.callId,
+      name: patch.name ?? current?.name ?? '',
+      arguments: patch.arguments ?? current?.arguments ?? '',
+      status: patch.status ?? current?.status ?? 'running',
+      output: patch.output ?? current?.output ?? ''
+    }
+  }
+}
+
+export const useChatStore = create<ChatState>((set, get) => ({
+  sessionId: null,
+  sessionTitle: null,
+  modelConfigId: null,
+  model: null,
+  messages: [],
+  draft: null,
+  toolProgress: {},
+  permission: null,
+  loading: false,
+
+  async init() {
+    if (unsubscribe) return
+
+    const offStream = window.api.agent.onEvent((event) => {
+      void handleStreamEvent(event)
+    })
+    const offPermission = window.api.permission.onRequest((request) => {
+      useChatStore.setState({
+        permission: request,
+        toolProgress: mergeProgress(useChatStore.getState().toolProgress, {
+          callId: request.call.id,
+          name: request.call.name,
+          arguments: request.call.arguments,
+          status: 'awaiting-permission'
+        })
+      })
+    })
+    unsubscribe = () => {
+      offStream()
+      offPermission()
+    }
+  },
+
+  async openSession(session) {
+    // 切换会话时把还在跑的生成停掉，避免事件落到别的会话上
+    const draft = get().draft
+    if (draft?.runId) await window.api.agent.abort(draft.runId)
+
+    if (!session) {
+      set({
+        sessionId: null,
+        sessionTitle: null,
+        messages: [],
+        draft: null,
+        permission: null,
+        toolProgress: {}
+      })
+      return
+    }
+
+    set({ loading: true })
+    try {
+      const messages = await window.api.message.list(session.id)
+      set({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        modelConfigId: session.modelConfigId ?? get().modelConfigId,
+        model: session.model ?? get().model,
+        messages,
+        draft: null,
+        permission: null,
+        toolProgress: {}
+      })
+    } finally {
+      set({ loading: false })
+    }
+  },
+
+  setSessionTitle(title) {
+    set({ sessionTitle: title })
+  },
+
+  async setModel(modelConfigId, model) {
+    set({ modelConfigId, model })
+
+    // 有会话时把选择记下来，重开应用还能接着用
+    const sessionId = get().sessionId
+    if (sessionId) await window.api.session.setModel({ id: sessionId, modelConfigId, model })
+  },
+
+  async send(prompt, skillIds = []) {
+    const content = prompt.trim()
+    const sessionId = get().sessionId
+    if (!content || !sessionId || get().draft) return
+
+    const { modelConfigId, model } = get()
+
+    set({
+      messages: [...get().messages, createLocalMessage(sessionId, content)],
+      draft: createDraft(),
+      toolProgress: {}
+    })
+
+    const { runId } = await window.api.agent.run({
+      sessionId,
+      prompt: content,
+      modelConfigId,
+      model,
+      skillIds
+    })
+
+    const draft = get().draft
+    if (draft) set({ draft: { ...draft, runId } })
+  },
+
+  async retry() {
+    const sessionId = get().sessionId
+    if (!sessionId || get().draft) return
+
+    // 不带 prompt，让主进程复用已落库的最后一条用户消息
+    set({ draft: createDraft(), toolProgress: {} })
+
+    const { modelConfigId, model } = get()
+    const { runId } = await window.api.agent.run({
+      sessionId,
+      modelConfigId,
+      model
+    })
+
+    const draft = get().draft
+    if (draft) set({ draft: { ...draft, runId } })
+  },
+
+  async stop() {
+    const draft = get().draft
+    if (!draft?.runId) return
+    await window.api.agent.abort(draft.runId)
+  },
+
+  async respondPermission(decision) {
+    const request = get().permission
+    if (!request) return
+
+    set({ permission: null })
+    await window.api.permission.respond({ requestId: request.requestId, decision })
+  },
+
+  async rewind(messageId) {
+    const sessionId = get().sessionId
+    if (!sessionId) return
+
+    // 回退只隐藏消息，库里还在，随时可以恢复
+    set({ messages: await window.api.session.rewind(sessionId, messageId), toolProgress: {} })
+  },
+
+  async restore() {
+    const sessionId = get().sessionId
+    if (!sessionId) return
+
+    set({ messages: await window.api.session.restore(sessionId), toolProgress: {} })
+  },
+
+  dismissError() {
+    if (get().draft?.error) set({ draft: null })
+  }
+}))
+
+/** 把增量事件合并进当前草稿，一轮结束后用库里的数据整体刷新消息列表 */
+async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
+  const state = useChatStore.getState()
+  if (event.sessionId !== state.sessionId) return
+
+  const draft = state.draft
+  if (!draft) return
+
+  switch (event.type) {
+    case 'text':
+      useChatStore.setState({ draft: { ...draft, content: draft.content + event.delta } })
+      break
+
+    case 'reasoning':
+      useChatStore.setState({ draft: { ...draft, reasoning: draft.reasoning + event.delta } })
+      break
+
+    case 'tool_call':
+      useChatStore.setState({
+        draft: { ...draft, callIds: [...draft.callIds, event.call.id] },
+        toolProgress: mergeProgress(state.toolProgress, {
+          callId: event.call.id,
+          name: event.call.name,
+          arguments: event.call.arguments,
+          status: 'running',
+          output: ''
+        })
+      })
+      break
+
+    case 'tool_result':
+      useChatStore.setState({
+        toolProgress: mergeProgress(state.toolProgress, {
+          callId: event.result.callId,
+          name: event.result.name,
+          status: event.result.status,
+          output: event.result.output
+        })
+      })
+      break
+
+    case 'turn': {
+      // 一轮助手输出已落库，重新取一遍消息并把草稿重置给下一轮；
+      // toolProgress 继续保留，正在等待确认的卡片才不会退回「执行中」
+      const messages = await window.api.message.list(event.sessionId)
+      useChatStore.setState({ messages, draft: createDraft() })
+      break
+    }
+
+    case 'done':
+    case 'aborted': {
+      const messages = await window.api.message.list(event.sessionId)
+      // 运行结束后以落库的状态为准
+      useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
+      break
+    }
+
+    case 'error':
+      useChatStore.setState({
+        draft: { ...draft, error: event.message },
+        permission: null,
+        toolProgress: {}
+      })
+      break
+
+    default:
+      break
+  }
+}

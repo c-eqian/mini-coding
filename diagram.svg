@@ -1,0 +1,24 @@
+<?xml version="1.0" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="27.135997772216797 27.15999984741211 435.6351318359375 118.65470886230469">
+  <defs>
+    <linearGradient id="core2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(18 20) scale(0.52)">
+    <path d="M42 96 A83.2 83.2 0 1 0 198 96" fill="none" stroke="#7DD3FC" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+    <rect x="60" y="56" width="120" height="120" rx="36" fill="url(#core2)"/>
+    <line x1="120" y1="57" x2="120" y2="48" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="120" cy="40" r="7" fill="#FBBF24"/>
+    <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M104 100 86 116 104 132"/>
+      <path d="M136 100 154 116 136 132"/>
+      <path d="M132 94 108 138"/>
+    </g>
+  </g>
+
+  <text x="166" y="100" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="56" font-weight="800" fill="#0F172A" letter-spacing="-1">mini<tspan fill="#0891B2">Agent</tspan></text>
+  <text x="170" y="132" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="15" font-weight="600" fill="#64748B" letter-spacing="3.5">LIGHTWEIGHT · SECURE</text>
+</svg>

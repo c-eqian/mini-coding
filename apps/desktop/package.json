@@ -1,0 +1,48 @@
+{
+  "name": "@mini-coding/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent 桌面应用。要求不高——它干活，我点头。",
+  "author": "mini-coding",
+  "productName": "mini-coding",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dist": "electron-vite build && electron-builder",
+    "icon": "electron scripts/make-icon.cjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0"
+  },
+  "devDependencies": {
+    "@mini-coding/agent-core": "workspace:*",
+    "@mini-coding/llm": "workspace:*",
+    "@mini-coding/shared": "workspace:*",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.20",
+    "clsx": "^2.1.1",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "electron-vite": "^2.3.0",
+    "framer-motion": "^11.11.0",
+    "highlight.js": "^11.10.0",
+    "lucide-react": "^0.454.0",
+    "postcss": "^8.4.47",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-markdown": "^9.0.1",
+    "rehype-highlight": "^7.0.0",
+    "remark-gfm": "^4.0.0",
+    "tailwind-merge": "^2.5.4",
+    "tailwindcss": "^3.4.14",
+    "vite": "^5.4.0",
+    "zustand": "^4.5.5"
+  }
+}

@@ -1,0 +1,122 @@
+import { useEffect } from 'react'
+import { AppToolbar } from '@renderer/layout/AppToolbar'
+import { PanelHeader } from '@renderer/components/ui/PanelHeader'
+import { useChatStore } from '@renderer/stores/chat'
+import { useModelConfigStore } from '@renderer/stores/modelConfig'
+import { usePluginStore } from '@renderer/stores/plugin'
+import { useProjectStore } from '@renderer/stores/project'
+import { useSkillStore } from '@renderer/stores/skill'
+import { Composer } from './Composer'
+import { ErrorBanner } from './MessageItem'
+import { MessageList } from './MessageList'
+import { ModelSwitcher } from './ModelSwitcher'
+import { PermissionPrompt } from './PermissionPrompt'
+
+/**
+ * 发起一轮生成：还没有会话时先建一个，标题取首条消息。
+ * 输入框与迷你弹窗共用这一条路径。
+ */
+async function sendPrompt(prompt: string, skillIds: string[]): Promise<void> {
+  if (!useChatStore.getState().sessionId) await useProjectStore.getState().startSession(prompt)
+  await useChatStore.getState().send(prompt, skillIds)
+  useSkillStore.getState().clearSelected()
+}
+
+/** 中间栏：对话区域 */
+export function ChatPanel() {
+  const messages = useChatStore((state) => state.messages)
+  const draft = useChatStore((state) => state.draft)
+  const toolProgress = useChatStore((state) => state.toolProgress)
+  const permission = useChatStore((state) => state.permission)
+  const loading = useChatStore((state) => state.loading)
+  const modelConfigId = useChatStore((state) => state.modelConfigId)
+  const initChat = useChatStore((state) => state.init)
+  const stop = useChatStore((state) => state.stop)
+  const retry = useChatStore((state) => state.retry)
+  const respondPermission = useChatStore((state) => state.respondPermission)
+  const rewind = useChatStore((state) => state.rewind)
+  const restore = useChatStore((state) => state.restore)
+  const dismissError = useChatStore((state) => state.dismissError)
+
+  const initProjects = useProjectStore((state) => state.init)
+  // 项目技能跟着项目走，切换项目要重新扫描
+  const activeProjectPath = useProjectStore(
+    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
+  )
+
+  const configs = useModelConfigStore((state) => state.configs)
+  const loadConfigs = useModelConfigStore((state) => state.load)
+  const loadSkills = useSkillStore((state) => state.load)
+  const loadPlugins = usePluginStore((state) => state.load)
+
+  useEffect(() => {
+    void loadConfigs()
+    void initChat()
+    void initProjects()
+    void loadPlugins()
+  }, [initChat, initProjects, loadConfigs, loadPlugins])
+
+  useEffect(() => {
+    void loadSkills(activeProjectPath)
+  }, [loadSkills, activeProjectPath])
+
+  const hasModel = modelConfigId !== null || configs.length > 0
+  const streaming = draft !== null && draft.error === null
+
+  // 迷你输入框提交的内容也走这条路径
+  useEffect(() => {
+    return window.api.quick.onPrompt(({ prompt }) => {
+      void sendPrompt(prompt, [])
+    })
+  }, [])
+
+  return (
+    <div className="flex h-full flex-col bg-surface">
+      <PanelHeader title="对话">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <ModelSwitcher />
+          <AppToolbar />
+        </div>
+      </PanelHeader>
+
+      <MessageList
+        messages={messages}
+        draft={streaming ? draft : null}
+        toolProgress={toolProgress}
+        loading={loading}
+        onStop={() => void stop()}
+        onRewind={(messageId) => void rewind(messageId)}
+        onRestore={() => void restore()}
+      />
+
+      <div className="shrink-0 space-y-2 px-4 pb-2">
+        {draft?.error && (
+          <div className="mx-auto max-w-3xl">
+            <ErrorBanner
+              message={draft.error}
+              onRetry={() => void retry()}
+              onDismiss={dismissError}
+            />
+          </div>
+        )}
+
+        {permission && (
+          <div className="mx-auto max-w-3xl">
+            <PermissionPrompt
+              request={permission}
+              onRespond={(decision) => void respondPermission(decision)}
+            />
+          </div>
+        )}
+      </div>
+
+      <Composer
+        disabled={!hasModel}
+        streaming={streaming}
+        placeholder={hasModel ? '输入问题，Enter 发送，Shift + Enter 换行' : '请先在设置里配置模型'}
+        onSend={(prompt, skillIds) => void sendPrompt(prompt, skillIds)}
+        onStop={() => void stop()}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@mini-coding/shared": ["../shared/src/index.ts"],
+      "@mini-coding/llm": ["../llm/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*"]
+}

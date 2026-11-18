@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-app/
+out/
+release/
+*.log
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/
+.commandcode
+.verify-tmp/

@@ -1,0 +1,17 @@
+import type { ToolDefinition } from '../types'
+import { editFileTool } from './editFile'
+import { grepTool } from './grep'
+import { listDirTool } from './listDir'
+import { readFileTool } from './readFile'
+import { runCommandTool } from './runCommand'
+import { writeFileTool } from './writeFile'
+
+/** 一期内置工具集合 */
+export const BUILTIN_TOOLS: ToolDefinition[] = [
+  readFileTool,
+  listDirTool,
+  grepTool,
+  writeFileTool,
+  editFileTool,
+  runCommandTool
+]

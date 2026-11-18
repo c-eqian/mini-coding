@@ -1,0 +1,31 @@
+{
+  "name": "mini-coding",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent 桌面应用。要求不高——它干活，我点头。",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm --filter @mini-coding/desktop dev",
+    "build": "pnpm --filter @mini-coding/desktop build",
+    "dist": "pnpm --filter @mini-coding/desktop dist",
+    "icon": "pnpm --filter @mini-coding/desktop icon",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "verify": "node scripts/verify/run.mjs",
+    "format": "prettier --write .",
+    "setup:native": "node scripts/setup-native.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

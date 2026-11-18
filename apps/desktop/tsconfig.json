@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@mini-coding/shared": ["../../packages/shared/src/index.ts"],
+      "@mini-coding/llm": ["../../packages/llm/src/index.ts"],
+      "@mini-coding/agent-core": ["../../packages/agent-core/src/index.ts"],
+      "@renderer/*": ["src/renderer/src/*"]
+    }
+  },
+  "include": ["src/**/*", "electron.vite.config.ts"]
+}

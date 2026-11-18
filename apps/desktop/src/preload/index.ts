@@ -1,0 +1,240 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import {
+  IpcChannels,
+  type AgentRunInput,
+  type AgentStreamEvent,
+  type AppendMessageInput,
+  type AppearanceSettings,
+  type CreateProjectInput,
+  type CreateSessionInput,
+  type CompactionSettings,
+  type GitDiffInput,
+  type GitSyncAction,
+  type IpcEventChannel,
+  type IpcEventPayload,
+  type IpcInvokeChannel,
+  type IpcRequest,
+  type IpcResponse,
+  type ListModelConfigInput,
+  type ListSessionInput,
+  type MemoryEnabledInput,
+  type MemorySaveInput,
+  type PermissionRequest,
+  type PermissionRespondInput,
+  type PreviewFileInput,
+  type QuickSettings,
+  type QuickSubmitInput,
+  type RunPluginCommandInput,
+  type SaveModelConfigInput,
+  type SetPluginEnabledInput,
+  type SetSessionModelInput,
+  type SetSkillEnabledInput,
+  type SkillIdInput,
+  type SkillListInput,
+  type TestModelConfigInput,
+  type UsageExportInput
+} from '@mini-coding/shared'
+
+/** 调用主进程的请求 / 响应通道 */
+function invoke<C extends IpcInvokeChannel>(
+  channel: C,
+  request: IpcRequest<C>
+): Promise<IpcResponse<C>> {
+  return ipcRenderer.invoke(channel, request)
+}
+
+/** 订阅主进程推送的事件，返回取消订阅函数 */
+function subscribe<C extends IpcEventChannel>(
+  channel: C,
+  listener: (payload: IpcEventPayload<C>) => void
+): () => void {
+  const handler = (_event: unknown, payload: IpcEventPayload<C>): void => listener(payload)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.off(channel, handler)
+  }
+}
+
+/**
+ * 暴露给渲染进程的受控 API。
+ * 只开放白名单通道，渲染进程拿不到 Node 能力。
+ */
+const api = {
+  window: {
+    minimize: (): void => ipcRenderer.send(IpcChannels.windowMinimize),
+    toggleMaximize: (): void => ipcRenderer.send(IpcChannels.windowToggleMaximize),
+    close: (): void => ipcRenderer.send(IpcChannels.windowClose),
+    isMaximized: (): Promise<boolean> => invoke(IpcChannels.windowIsMaximized, undefined),
+    /** 订阅最大化状态变化，返回取消订阅函数 */
+    onMaximizedChanged: (listener: (maximized: boolean) => void): (() => void) =>
+      subscribe(IpcChannels.windowMaximizedChanged, listener)
+  },
+
+  project: {
+    list: () => invoke(IpcChannels.projectList, undefined),
+    /** 弹出系统目录选择框，取消时返回 null */
+    pick: () => invoke(IpcChannels.projectPick, undefined),
+    create: (input: CreateProjectInput) => invoke(IpcChannels.projectCreate, input),
+    remove: (id: string) => invoke(IpcChannels.projectRemove, { id })
+  },
+
+  session: {
+    list: (input: ListSessionInput = {}) => invoke(IpcChannels.sessionList, input),
+    create: (input: CreateSessionInput = {}) => invoke(IpcChannels.sessionCreate, input),
+    rename: (id: string, title: string) => invoke(IpcChannels.sessionRename, { id, title }),
+    setModel: (input: SetSessionModelInput) => invoke(IpcChannels.sessionSetModel, input),
+    remove: (id: string) => invoke(IpcChannels.sessionRemove, { id }),
+    /** 从某条消息回退，之后的消息被隐藏 */
+    rewind: (sessionId: string, messageId: string) =>
+      invoke(IpcChannels.sessionRewind, { sessionId, messageId }),
+    /** 取消回退，重新显示被隐藏的消息 */
+    restore: (sessionId: string) => invoke(IpcChannels.sessionRestore, { sessionId })
+  },
+
+  message: {
+    list: (sessionId: string) => invoke(IpcChannels.messageList, { sessionId }),
+    append: (input: AppendMessageInput) => invoke(IpcChannels.messageAppend, input)
+  },
+
+  agent: {
+    run: (input: AgentRunInput) => invoke(IpcChannels.agentRun, input),
+    abort: (runId: string) => invoke(IpcChannels.agentAbort, { runId }),
+    /** 订阅生成过程中的增量事件，返回取消订阅函数 */
+    onEvent: (listener: (event: AgentStreamEvent) => void): (() => void) =>
+      subscribe(IpcChannels.agentEvent, listener)
+  },
+
+  permission: {
+    respond: (input: PermissionRespondInput) => invoke(IpcChannels.permissionRespond, input),
+    /** 订阅工具确认请求，返回取消订阅函数 */
+    onRequest: (listener: (request: PermissionRequest) => void): (() => void) =>
+      subscribe(IpcChannels.permissionRequest, listener)
+  },
+
+  file: {
+    /** 读取文件并按类型归类，供预览面板展示 */
+    preview: (input: PreviewFileInput) => invoke(IpcChannels.filePreview, input),
+    /** 选一个本地文件，只回传路径；取消时返回 null */
+    pick: () => invoke(IpcChannels.filePick, undefined)
+  },
+
+  clipboard: {
+    /** 走主进程写剪贴板 */
+    write: (text: string): void => ipcRenderer.send(IpcChannels.clipboardWrite, text)
+  },
+
+  app: {
+    info: () => invoke(IpcChannels.appInfo, undefined),
+    /** 在系统文件管理器里打开用户数据目录 */
+    revealData: () => invoke(IpcChannels.appRevealData, undefined)
+  },
+
+  modelConfig: {
+    list: () => invoke(IpcChannels.modelConfigList, undefined),
+    save: (input: SaveModelConfigInput) => invoke(IpcChannels.modelConfigSave, input),
+    remove: (id: string) => invoke(IpcChannels.modelConfigRemove, { id }),
+    test: (input: TestModelConfigInput) => invoke(IpcChannels.modelConfigTest, input),
+    /** 按当前地址尝试拉取可用模型清单 */
+    listModels: (input: ListModelConfigInput) =>
+      invoke(IpcChannels.modelConfigListModels, input),
+    providers: () => invoke(IpcChannels.modelProviderList, undefined)
+  },
+
+  theme: {
+    list: () => invoke(IpcChannels.themeList, undefined),
+    /** 弹出文件选择框导入主题包，取消时返回 null */
+    import: () => invoke(IpcChannels.themeImport, undefined),
+    remove: (id: string) => invoke(IpcChannels.themeRemove, { id })
+  },
+
+  appearance: {
+    get: () => invoke(IpcChannels.appearanceGet, undefined),
+    save: (input: AppearanceSettings) => invoke(IpcChannels.appearanceSave, input),
+    /** 弹出文件选择框更换背景图 */
+    pickBackground: () => invoke(IpcChannels.appearancePickBackground, undefined),
+    clearBackground: () => invoke(IpcChannels.appearanceClearBackground, undefined)
+  },
+
+  skill: {
+    list: (input: SkillListInput) => invoke(IpcChannels.skillList, input),
+    /** 弹出目录选择框导入技能，取消时返回 null */
+    import: () => invoke(IpcChannels.skillImport, undefined),
+    remove: (input: SkillIdInput) => invoke(IpcChannels.skillRemove, input),
+    setEnabled: (input: SetSkillEnabledInput) => invoke(IpcChannels.skillSetEnabled, input),
+    /** 在系统文件管理器里打开技能目录 */
+    reveal: (input: SkillIdInput) => invoke(IpcChannels.skillReveal, input),
+    /** 弹出文件选择框导入技能压缩包，取消时返回 null */
+    importZip: () => invoke(IpcChannels.skillImportZip, undefined),
+    /** 补回被删掉的内置技能，返回补回的数量 */
+    restoreBuiltin: () => invoke(IpcChannels.skillRestoreBuiltin, undefined)
+  },
+
+  plugin: {
+    list: () => invoke(IpcChannels.pluginList, undefined),
+    /** 弹出文件选择框导入插件，取消时返回 null */
+    import: () => invoke(IpcChannels.pluginImport, undefined),
+    remove: (id: string) => invoke(IpcChannels.pluginRemove, { id }),
+    setEnabled: (input: SetPluginEnabledInput) => invoke(IpcChannels.pluginSetEnabled, input),
+    /** 在系统文件管理器里定位插件文件 */
+    reveal: (id: string) => invoke(IpcChannels.pluginReveal, { id }),
+    /** 执行插件注册的 `/` 命令 */
+    runCommand: (input: RunPluginCommandInput) => invoke(IpcChannels.pluginRunCommand, input),
+    /** 补回被删掉的内置插件，返回补回的数量 */
+    restoreBuiltin: () => invoke(IpcChannels.pluginRestoreBuiltin, undefined)
+  },
+
+  git: {
+    /** 读取仓库概况；不是仓库时返回带说明的结果而不是抛错 */
+    status: (projectPath: string) => invoke(IpcChannels.gitStatus, { projectPath }),
+    stage: (projectPath: string, paths: string[]) =>
+      invoke(IpcChannels.gitStage, { projectPath, paths }),
+    unstage: (projectPath: string, paths: string[]) =>
+      invoke(IpcChannels.gitUnstage, { projectPath, paths }),
+    diff: (input: GitDiffInput) => invoke(IpcChannels.gitDiff, input),
+    commit: (projectPath: string, message: string) =>
+      invoke(IpcChannels.gitCommit, { projectPath, message }),
+    /** 丢弃改动不可撤销，调用前需要用户确认 */
+    discard: (projectPath: string, paths: string[]) =>
+      invoke(IpcChannels.gitDiscard, { projectPath, paths }),
+    sync: (projectPath: string, action: GitSyncAction) =>
+      invoke(IpcChannels.gitSync, { projectPath, action })
+  },
+
+  compaction: {
+    /** 读取压缩设置与当前会话的压缩情况；没有会话时只返回设置 */
+    get: (sessionId: string | null) => invoke(IpcChannels.compactionGet, { sessionId }),
+    save: (input: CompactionSettings) => invoke(IpcChannels.compactionSave, input),
+    /** 手动压缩一次，忽略阈值 */
+    run: (sessionId: string) => invoke(IpcChannels.compactionRun, { sessionId })
+  },
+
+  memory: {
+    get: (projectPath: string) => invoke(IpcChannels.memoryGet, { projectPath }),
+    save: (input: MemorySaveInput) => invoke(IpcChannels.memorySave, input),
+    setEnabled: (input: MemoryEnabledInput) => invoke(IpcChannels.memorySetEnabled, input),
+    /** 在系统文件管理器里定位记忆文件 */
+    reveal: (projectPath: string) => invoke(IpcChannels.memoryReveal, { projectPath })
+  },
+
+  usage: {
+    summary: () => invoke(IpcChannels.usageSummary, undefined),
+    /** 弹出保存对话框导出对话记录，取消时返回 null */
+    export: (input: UsageExportInput) => invoke(IpcChannels.usageExport, input)
+  },
+
+  quick: {
+    get: () => invoke(IpcChannels.quickGet, undefined),
+    save: (input: QuickSettings) => invoke(IpcChannels.quickSave, input),
+    /** 主动唤出迷你输入框，用于设置页的「试一下」 */
+    show: () => invoke(IpcChannels.quickShow, undefined),
+    submit: (input: QuickSubmitInput) => invoke(IpcChannels.quickSubmit, input),
+    hide: () => invoke(IpcChannels.quickHide, undefined),
+    /** 主窗口订阅转过来的输入，返回取消订阅函数 */
+    onPrompt: (listener: (payload: { prompt: string }) => void): (() => void) =>
+      subscribe(IpcChannels.quickSubmit, listener)
+  }
+}
+
+export type MiniCodingApi = typeof api
+
+contextBridge.exposeInMainWorld('api', api)

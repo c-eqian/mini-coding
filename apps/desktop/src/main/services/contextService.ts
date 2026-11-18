@@ -1,0 +1,272 @@
+import {
+  buildCompactionMessages,
+  buildSystemPrompt,
+  estimateMessagesTokens,
+  estimateTokens,
+  splitForCompaction
+} from '@mini-coding/agent-core'
+import { createProvider, type ChatMessage } from '@mini-coding/llm'
+import {
+  compactionSettingsSchema,
+  type CompactionResult,
+  type CompactionSettings,
+  type CompactionState,
+  type Message
+} from '@mini-coding/shared'
+import {
+  clearCompaction,
+  defaultCompactionSettings,
+  findCompaction,
+  saveCompaction,
+  type StoredCompaction
+} from '../storage/compactionRepository'
+import { listMessages } from '../storage/messageRepository'
+import { findModelConfig } from '../storage/modelConfigRepository'
+import { readPreference, writePreference } from '../storage/preferencesRepository'
+import { findProject } from '../storage/projectRepository'
+import { findSession } from '../storage/sessionRepository'
+import { readMemoryEntries } from './memoryService'
+import { completeText } from './modelCompletion'
+import { readSkillInstructions } from './skillService'
+
+const SETTINGS_KEY = 'compaction.settings'
+
+/** 组装好、可以直接交给模型的一轮上下文 */
+export interface PreparedContext {
+  systemPrompt: string
+  chatMessages: ChatMessage[]
+  /** 系统提示与对话内容的估算 token 合计 */
+  estimatedTokens: number
+  summary: string | null
+  /** 本次是否刚做过压缩 */
+  compacted: boolean
+}
+
+export function getCompactionSettings(): CompactionSettings {
+  const stored = readPreference<Partial<CompactionSettings>>(SETTINGS_KEY)
+  const parsed = compactionSettingsSchema.safeParse({ ...defaultCompactionSettings(), ...stored })
+
+  return parsed.success ? parsed.data : defaultCompactionSettings()
+}
+
+export function saveCompactionSettings(input: CompactionSettings): CompactionSettings {
+  const settings = compactionSettingsSchema.parse(input)
+  writePreference(SETTINGS_KEY, settings)
+  return settings
+}
+
+/** 只保留可见消息；回退隐藏的部分不参与上下文 */
+function visibleMessages(sessionId: string): Message[] {
+  return listMessages(sessionId).filter((message) => !message.hidden)
+}
+
+/**
+ * 取当前生效的摘要。
+ * 摘要边界已经不在可见消息里（例如回退过）时整体作废，避免摘要描述的是已经被丢弃的内容。
+ */
+function activeCompaction(sessionId: string): StoredCompaction | null {
+  const compaction = findCompaction(sessionId)
+  if (!compaction) return null
+
+  const found = visibleMessages(sessionId).some(
+    (message) => message.id === compaction.throughMessageId
+  )
+  if (found) return compaction
+
+  clearCompaction(sessionId)
+  return null
+}
+
+/** 摘要之后仍需原样发送的消息 */
+function messagesAfter(sessionId: string, throughMessageId: string | null): Message[] {
+  const visible = visibleMessages(sessionId)
+  if (!throughMessageId) return visible
+
+  const index = visible.findIndex((message) => message.id === throughMessageId)
+  return index < 0 ? visible : visible.slice(index + 1)
+}
+
+/** 把落库的消息还原成模型可用的对话历史 */
+export function toChatMessages(history: Message[]): ChatMessage[] {
+  const messages: ChatMessage[] = []
+
+  for (const item of history) {
+    // 系统提示每次由本地重新构造，历史里的 system 不再重复发送
+    if (item.role === 'system') continue
+
+    if (item.role === 'tool') {
+      messages.push({
+        role: 'tool',
+        content: item.content,
+        toolCallId: item.toolCallId ?? undefined
+      })
+      continue
+    }
+
+    if (item.role === 'assistant') {
+      // 没有内容也没有工具调用的空轮次不回传给模型
+      if (!item.content && !item.toolCalls) continue
+
+      messages.push({
+        role: 'assistant',
+        content: item.content,
+        toolCalls: item.toolCalls ?? undefined
+      })
+      continue
+    }
+
+    messages.push({ role: 'user', content: item.content })
+  }
+
+  return messages
+}
+
+/** 按当前摘要与技能组装上下文，并给出估算 token */
+async function assemble(sessionId: string, skillIds: string[] = []): Promise<PreparedContext> {
+  const session = findSession(sessionId)
+  if (!session) throw new Error('会话不存在')
+
+  const project = session.projectId ? findProject(session.projectId) : null
+  const skills = await readSkillInstructions(skillIds, project?.path ?? null)
+  const memory = await readMemoryEntries(project?.path ?? null)
+  const compaction = activeCompaction(sessionId)
+
+  const systemPrompt = buildSystemPrompt({
+    projectName: project?.name,
+    projectPath: project?.path,
+    skills: skills.length > 0 ? skills : undefined,
+    memory,
+    summary: compaction?.summary ?? null
+  })
+
+  const chatMessages = toChatMessages(messagesAfter(sessionId, compaction?.throughMessageId ?? null))
+
+  return {
+    systemPrompt,
+    chatMessages,
+    estimatedTokens: estimateTokens(systemPrompt) + estimateMessagesTokens(chatMessages),
+    summary: compaction?.summary ?? null,
+    compacted: false
+  }
+}
+
+interface CompactionOutcome {
+  compacted: boolean
+  reason: string | null
+  compressedCount: number
+}
+
+/**
+ * 执行一次压缩：把保留区之前的内容交给模型总结，存成滚动摘要。
+ * 只写摘要，不动消息表。
+ */
+async function compact(
+  sessionId: string,
+  settings: CompactionSettings,
+  signal?: AbortSignal
+): Promise<CompactionOutcome> {
+  const session = findSession(sessionId)
+  if (!session) return { compacted: false, reason: '会话不存在', compressedCount: 0 }
+
+  const compaction = activeCompaction(sessionId)
+  const pending = messagesAfter(sessionId, compaction?.throughMessageId ?? null)
+  const { older, recent } = splitForCompaction(pending, settings.keepRecentTurns)
+
+  if (older.length === 0 || recent.length === 0) {
+    return { compacted: false, reason: '还没有需要压缩的内容', compressedCount: 0 }
+  }
+
+  // 总结用的模型：设置里指定的优先，否则沿用会话自己的
+  const modelConfigId = settings.summaryModelConfigId ?? session.modelConfigId
+  const modelConfig = modelConfigId ? findModelConfig(modelConfigId) : null
+  if (!modelConfig) return { compacted: false, reason: '没有可用于总结的模型', compressedCount: 0 }
+
+  const model =
+    settings.summaryModel || session.model || modelConfig.model || modelConfig.models[0] || null
+  if (!model) return { compacted: false, reason: '总结用的模型还没选定', compressedCount: 0 }
+
+  const provider = createProvider({
+    providerId: modelConfig.providerId,
+    baseUrl: modelConfig.baseUrl,
+    apiKey: modelConfig.apiKey
+  })
+
+  const summary = await completeText(
+    provider,
+    model,
+    buildCompactionMessages(compaction?.summary ?? null, toChatMessages(older)),
+    signal
+  )
+
+  if (!summary) return { compacted: false, reason: '总结没有返回内容', compressedCount: 0 }
+
+  saveCompaction({
+    sessionId,
+    throughMessageId: older[older.length - 1].id,
+    summary,
+    compressedCount: older.length,
+    model
+  })
+
+  return { compacted: true, reason: null, compressedCount: older.length }
+}
+
+/**
+ * 组装一次生成要用的上下文，必要时先做压缩。
+ * 压缩只改变这里送出去的内容，库里存的消息保持原样。
+ */
+export async function prepareRunContext(input: {
+  sessionId: string
+  skillIds?: string[]
+  signal?: AbortSignal
+}): Promise<PreparedContext> {
+  const settings = getCompactionSettings()
+  const baseline = await assemble(input.sessionId, input.skillIds)
+
+  if (!settings.enabled || baseline.estimatedTokens <= settings.threshold) return baseline
+
+  const outcome = await compact(input.sessionId, settings, input.signal)
+  if (!outcome.compacted) return baseline
+
+  return { ...(await assemble(input.sessionId, input.skillIds)), compacted: true }
+}
+
+/** 设置页与状态显示用的压缩概况；没有会话时只给出设置 */
+export async function getCompactionState(sessionId: string | null): Promise<CompactionState> {
+  const settings = getCompactionSettings()
+
+  if (!sessionId) {
+    return {
+      settings,
+      throughMessageId: null,
+      summary: null,
+      compressedCount: 0,
+      updatedAt: null,
+      estimatedTokens: 0
+    }
+  }
+
+  const compaction = activeCompaction(sessionId)
+  const context = await assemble(sessionId)
+
+  return {
+    settings,
+    throughMessageId: compaction?.throughMessageId ?? null,
+    summary: compaction?.summary ?? null,
+    compressedCount: compaction?.compressedCount ?? 0,
+    updatedAt: compaction?.updatedAt ?? null,
+    estimatedTokens: context.estimatedTokens
+  }
+}
+
+/** 手动压缩，忽略阈值 */
+export async function compactNow(sessionId: string): Promise<CompactionResult> {
+  const outcome = await compact(sessionId, getCompactionSettings())
+
+  return {
+    compacted: outcome.compacted,
+    reason: outcome.reason,
+    compressedCount: outcome.compressedCount,
+    state: await getCompactionState(sessionId)
+  }
+}

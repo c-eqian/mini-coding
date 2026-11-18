@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { Ban, Check, ChevronRight, Loader2, ShieldAlert, X, type LucideIcon } from 'lucide-react'
+import { cn } from '@renderer/lib/cn'
+import type { ToolCallStatus } from '@renderer/stores/chat'
+import { describeToolArgs, formatToolArgs } from './toolArgs'
+
+interface StatusMeta {
+  icon: LucideIcon
+  label: string
+  className: string
+  spin?: boolean
+}
+
+const STATUS_META: Record<ToolCallStatus, StatusMeta> = {
+  running: { icon: Loader2, label: '执行中', className: 'text-fg-muted', spin: true },
+  'awaiting-permission': { icon: ShieldAlert, label: '等待确认', className: 'text-amber-400' },
+  success: { icon: Check, label: '完成', className: 'text-emerald-400' },
+  error: { icon: X, label: '失败', className: 'text-red-400' },
+  denied: { icon: Ban, label: '已拒绝', className: 'text-amber-400' }
+}
+
+interface ToolCallCardProps {
+  name: string
+  args: string
+  status: ToolCallStatus
+  output: string
+}
+
+/** 一次工具调用：折叠时只占一行，展开后能看到入参和输出 */
+export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) {
+  const [expanded, setExpanded] = useState(false)
+  const meta = STATUS_META[status]
+  const Icon = meta.icon
+  const hint = describeToolArgs(args)
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-surface">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full items-center gap-2 px-2.5 py-2 text-xs transition-colors hover:bg-surface-hover"
+      >
+        <ChevronRight
+          size={12}
+          className={cn('shrink-0 text-fg-muted transition-transform', expanded && 'rotate-90')}
+        />
+        <Icon size={12} className={cn('shrink-0', meta.className, meta.spin && 'animate-spin')} />
+        <span className="shrink-0 font-mono text-fg">{name}</span>
+        {hint && <span className="min-w-0 flex-1 truncate text-left font-mono text-fg-muted">{hint}</span>}
+        <span className={cn('ml-auto shrink-0', meta.className)}>{meta.label}</span>
+      </button>
+
+      {expanded && (
+        <div className="space-y-2 border-t border-border px-2.5 py-2">
+          <pre className="max-h-40 overflow-auto rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
+            {formatToolArgs(args)}
+          </pre>
+          {output && (
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
+              {output}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

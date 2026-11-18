@@ -1,0 +1,204 @@
+import { AlertCircle, Eye, RotateCcw, Square, Undo2 } from 'lucide-react'
+import type { Message, ToolStatus } from '@mini-coding/shared'
+import { CopyButton } from '@renderer/components/ui/CopyButton'
+import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
+import { usePreviewStore } from '@renderer/stores/preview'
+import { useProjectStore } from '@renderer/stores/project'
+import { collectArtifacts } from './artifacts'
+import { Markdown } from './Markdown'
+import { ThinkingBlock } from './ThinkingBlock'
+import { ToolCallCard } from './ToolCallCard'
+
+/** 工具调用 id -> 已落库的工具结果消息 */
+export type ToolResultMap = Map<string, Message>
+
+interface MessageItemProps {
+  message: Message
+  toolResults: ToolResultMap
+  /** callId -> 实时进度，优先于落库状态 */
+  toolProgress: Record<string, ToolCallProgress>
+  /** 从这条用户消息回退；不传则不显示回退入口 */
+  onRewind?: (messageId: string) => void
+}
+
+/** 单条已落库的消息；tool 角色的消息会折叠进对应的工具卡片，不单独渲染 */
+export function MessageItem({ message, toolResults, toolProgress, onRewind }: MessageItemProps) {
+  const openPreview = usePreviewStore((state) => state.open)
+  // 工具调用里的路径是相对工作目录的，预览时需要补全
+  const workspaceRoot = useProjectStore(
+    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
+  )
+
+  if (message.role === 'user') {
+    return (
+      <div className="group flex items-center justify-end gap-1.5">
+        {onRewind && (
+          <button
+            type="button"
+            aria-label="从这条消息回退"
+            title="从这条消息回退"
+            onClick={() => onRewind(message.id)}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg group-hover:opacity-100 focus:opacity-100"
+          >
+            <Undo2 size={12} />
+          </button>
+        )}
+
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-sm text-primary-fg">
+          {message.content}
+        </div>
+      </div>
+    )
+  }
+
+  // 这条消息里写成功的、类型可预览的文件
+  const artifacts = collectArtifacts(message.toolCalls, (callId) => {
+    const status = toolProgress[callId]?.status ?? toolResults.get(callId)?.toolStatus
+    return (status ?? null) as ToolStatus | null
+  })
+
+  return (
+    <div className="group/message flex justify-start">
+      <div className="max-w-[92%] min-w-0">
+        {message.reasoning && <ThinkingBlock text={message.reasoning} />}
+        <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
+          {message.content && <Markdown content={message.content} />}
+
+          {message.toolCalls && message.toolCalls.length > 0 && (
+            <div className="mt-2 space-y-1.5">
+              {message.toolCalls.map((call) => {
+                const result = toolResults.get(call.id)
+                return (
+                  <ToolCallCard
+                    key={call.id}
+                    name={call.name}
+                    args={call.arguments}
+                    status={
+                      toolProgress[call.id]?.status ?? result?.toolStatus ?? ('running' as ToolCallStatus)
+                    }
+                    output={toolProgress[call.id]?.output ?? result?.content ?? ''}
+                  />
+                )
+              })}
+            </div>
+          )}
+
+          {artifacts.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {artifacts.map((artifact) => (
+                <button
+                  key={artifact.path}
+                  type="button"
+                  onClick={() => openPreview(artifact.path, workspaceRoot)}
+                  title={artifact.path}
+                  className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                >
+                  <Eye size={11} />
+                  预览
+                  <span className="max-w-[180px] truncate font-mono">{artifact.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {message.usage && (
+            <p className="mt-2 text-[11px] text-fg-muted">
+              本次消耗 {message.usage.totalTokens} tokens（输入 {message.usage.promptTokens} / 输出{' '}
+              {message.usage.completionTokens}）
+            </p>
+          )}
+
+          {message.content.trim().length > 0 && (
+            <div className="mt-2 flex justify-end">
+              <CopyButton
+                label="复制回答"
+                text={() => message.content}
+                className="opacity-0 transition-opacity group-hover/message:opacity-100 focus:opacity-100"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface StreamingMessageProps {
+  content: string
+  reasoning: string
+  calls: ToolCallProgress[]
+  onStop: () => void
+}
+
+/** 生成中的回答：思考块 + 正文 + 工具卡片 + 停止入口 */
+export function StreamingMessage({ content, reasoning, calls, onStop }: StreamingMessageProps) {
+  return (
+    <div className="flex justify-start">
+      <div className="min-w-0 max-w-[92%]">
+        {reasoning && <ThinkingBlock text={reasoning} streaming />}
+
+        <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
+          {content ? (
+            <Markdown content={content} />
+          ) : (
+            <p className="text-sm text-fg-muted">正在生成…</p>
+          )}
+
+          {calls.length > 0 && (
+            <div className="mt-2 space-y-1.5">
+              {calls.map((call) => (
+                <ToolCallCard
+                  key={call.callId}
+                  name={call.name}
+                  args={call.arguments}
+                  status={call.status}
+                  output={call.output}
+                />
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onStop}
+            className="mt-2 flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            <Square size={10} />
+            停止生成
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface ErrorBannerProps {
+  message: string
+  onRetry: () => void
+  onDismiss: () => void
+}
+
+/** 生成失败时的提示与重试入口 */
+export function ErrorBanner({ message, onRetry, onDismiss }: ErrorBannerProps) {
+  return (
+    <div className="flex items-start gap-2 rounded-card border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+      <AlertCircle size={14} className="mt-0.5 shrink-0" />
+      <span className="min-w-0 flex-1 break-all">{message}</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="flex shrink-0 items-center gap-1 rounded-md border border-red-500/30 px-2 py-0.5 transition-colors hover:bg-red-500/20"
+      >
+        <RotateCcw size={11} />
+        重试
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="shrink-0 px-1 transition-colors hover:text-red-300"
+      >
+        关闭
+      </button>
+    </div>
+  )
+}

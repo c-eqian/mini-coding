@@ -1,0 +1,72 @@
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { z } from 'zod'
+import { resolveToolPath } from '../paths'
+import { defineTool } from '../types'
+import { walkFiles } from '../walk'
+
+const DEFAULT_MAX_RESULTS = 100
+/** 超过这个大小的文件直接跳过，避免把构建产物读进内存 */
+const MAX_FILE_BYTES = 1024 * 1024
+
+/** 只支持 * 与 ? 的简易通配，用于按文件名过滤 */
+function globToRegExp(glob: string): RegExp {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')
+  return new RegExp(`^${escaped}$`)
+}
+
+export const grepTool = defineTool({
+  name: 'grep',
+  description: '按正则表达式搜索文件内容，返回命中的文件、行号与整行文本。',
+  risk: 'read',
+  parameters: z.object({
+    pattern: z.string().describe('JavaScript 正则表达式'),
+    path: z.string().optional().describe('搜索起点，默认工作目录根'),
+    glob: z.string().optional().describe('按文件名过滤，例如 *.ts'),
+    max_results: z.number().int().positive().optional().describe('最多返回多少条匹配，默认 100')
+  }),
+  summarize: (args) => `搜索 ${args.pattern}`,
+  async execute(args, context) {
+    let expression: RegExp
+    try {
+      expression = new RegExp(args.pattern)
+    } catch {
+      throw new Error(`不是合法的正则表达式：${args.pattern}`)
+    }
+
+    const root = resolveToolPath(args.path ?? '.', context.workspaceRoot)
+    const nameFilter = args.glob ? globToRegExp(args.glob) : null
+    const maxResults = args.max_results ?? DEFAULT_MAX_RESULTS
+
+    const matches: string[] = []
+
+    for await (const file of walkFiles(root, context.signal)) {
+      if (matches.length >= maxResults) break
+      if (nameFilter && !nameFilter.test(basename(file))) continue
+
+      try {
+        const info = await stat(file)
+        if (info.size > MAX_FILE_BYTES) continue
+
+        const content = await readFile(file, 'utf8')
+        // 含空字节基本可以判定为二进制文件
+        if (content.includes('\u0000')) continue
+
+        const lines = content.split(/\r?\n/)
+        for (let index = 0; index < lines.length; index += 1) {
+          if (!expression.test(lines[index])) continue
+          matches.push(`${file}:${index + 1}: ${lines[index].trim()}`)
+          if (matches.length >= maxResults) break
+        }
+      } catch {
+        continue
+      }
+    }
+
+    if (matches.length === 0) return '没有找到匹配内容'
+
+    const suffix =
+      matches.length >= maxResults ? `\n…（已达上限 ${maxResults} 条，可能还有更多）` : ''
+    return matches.join('\n') + suffix
+  }
+})
