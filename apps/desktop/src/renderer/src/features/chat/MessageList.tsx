@@ -3,6 +3,7 @@ import { MessageSquare } from 'lucide-react'
 import type { Message } from '@mini-coding/shared'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import type { ToolCallProgress } from '@renderer/stores/chat'
+import { LOCAL_MESSAGE_PREFIX } from '@renderer/stores/chat'
 import { MessageItem, StreamingMessage, type ToolResultMap } from './MessageItem'
 
 interface MessageListProps {
@@ -76,7 +77,8 @@ export function MessageList({
             message={message}
             toolResults={toolResults}
             toolProgress={toolProgress}
-            onRewind={onRewind}
+            // 还没落库的占位消息没有真实 id，回退无从下手
+            onRewind={message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
           />
         ))}
 

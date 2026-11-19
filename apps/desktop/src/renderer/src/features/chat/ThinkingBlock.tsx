@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Brain, ChevronRight } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
+import { useAppearanceStore } from '@renderer/stores/appearance'
 
 interface ThinkingBlockProps {
   text: string
@@ -8,9 +9,12 @@ interface ThinkingBlockProps {
   streaming?: boolean
 }
 
-/** 思考过程折叠块：默认只占一行，点击展开查看全文 */
+/** 思考过程折叠块：默认整块不显示，在设置里打开开关后才出现且保持折叠 */
 export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
   const [expanded, setExpanded] = useState(false)
+  const showReasoning = useAppearanceStore((state) => state.showReasoning)
+
+  if (!showReasoning) return null
 
   return (
     <div className="mb-2 overflow-hidden rounded-lg border border-border bg-overlay">

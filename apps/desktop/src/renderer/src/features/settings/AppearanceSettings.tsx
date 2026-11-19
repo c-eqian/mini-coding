@@ -67,8 +67,34 @@ export function AppearanceSettings() {
         </div>
       </section>
 
+      <ConversationSection />
+
       <BackgroundSection />
     </div>
+  )
+}
+
+/** 对话里的展示开关 */
+function ConversationSection() {
+  const showReasoning = useAppearanceStore((state) => state.showReasoning)
+  const setShowReasoning = useAppearanceStore((state) => state.setShowReasoning)
+
+  return (
+    <section>
+      <p className="mb-2 text-xs font-medium text-fg-muted">对话</p>
+
+      <label className="flex items-center justify-between gap-3">
+        <span className="text-xs text-fg-muted">显示思考过程</span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="显示思考过程"
+          checked={showReasoning}
+          onChange={(event) => void setShowReasoning(event.target.checked)}
+          className="h-4 w-4 accent-primary"
+        />
+      </label>
+    </section>
   )
 }
 

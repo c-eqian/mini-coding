@@ -13,11 +13,14 @@ interface AppearanceState {
   background: BackgroundSettings
   /** 背景图的数据地址，未启用时为 null */
   backgroundDataUrl: string | null
+  /** 对话里是否显示模型的思考过程 */
+  showReasoning: boolean
   /** 上一次操作的失败原因，例如主题包不合法、图片过大 */
   message: string | null
   load: () => Promise<void>
   setTheme: (id: string) => Promise<void>
   updateBackground: (patch: Partial<BackgroundSettings>) => Promise<void>
+  setShowReasoning: (show: boolean) => Promise<void>
   pickBackground: () => Promise<void>
   clearBackground: () => Promise<void>
   importTheme: () => Promise<void>
@@ -32,6 +35,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   themeId: DEFAULT_THEME_ID,
   background: { ...DEFAULT_BACKGROUND },
   backgroundDataUrl: null,
+  showReasoning: false,
   message: null,
 
   async load() {
@@ -45,6 +49,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
       themeId: appearance.themeId,
       background: appearance.background,
       backgroundDataUrl: appearance.backgroundDataUrl,
+      showReasoning: appearance.showReasoning,
       loaded: true
     })
   },
@@ -52,15 +57,33 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   async setTheme(themeId) {
     // 先切再存，界面不必等落库
     set({ themeId })
-    const saved = await window.api.appearance.save({ themeId, background: get().background })
+    const saved = await window.api.appearance.save({
+      themeId,
+      background: get().background,
+      showReasoning: get().showReasoning
+    })
     set({ themeId: saved.themeId })
   },
 
   async updateBackground(patch) {
     const background = { ...get().background, ...patch }
     set({ background })
-    const saved = await window.api.appearance.save({ themeId: get().themeId, background })
+    const saved = await window.api.appearance.save({
+      themeId: get().themeId,
+      background,
+      showReasoning: get().showReasoning
+    })
     set({ background: saved.background })
+  },
+
+  async setShowReasoning(showReasoning) {
+    set({ showReasoning })
+    const saved = await window.api.appearance.save({
+      themeId: get().themeId,
+      background: get().background,
+      showReasoning
+    })
+    set({ showReasoning: saved.showReasoning })
   },
 
   async pickBackground() {

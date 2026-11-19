@@ -80,10 +80,17 @@ function createDraft(): Draft {
 
 let unsubscribe: (() => void) | null = null
 
+/**
+ * 本地占位消息的 id 前缀。
+ * 这类消息只是先把用户刚发的话显示出来，主进程落库后才换成真实记录；
+ * 它们不能作为回退点，因为主进程按这个 id 在库里找不到。
+ */
+export const LOCAL_MESSAGE_PREFIX = 'local-'
+
 /** 本地占位消息，等主进程落库后用真实数据整体替换 */
 function createLocalMessage(sessionId: string, content: string): Message {
   return {
-    id: `local-${Date.now()}`,
+    id: `${LOCAL_MESSAGE_PREFIX}${Date.now()}`,
     sessionId,
     role: 'user',
     content,
@@ -258,6 +265,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const sessionId = get().sessionId
     if (!sessionId) return
 
+    // 还没落库的占位消息不能回退，交给主进程只会得到「找不到消息」
+    if (messageId.startsWith(LOCAL_MESSAGE_PREFIX)) return
+
     // 回退只隐藏消息，库里还在，随时可以恢复
     set({ messages: await window.api.session.rewind(sessionId, messageId), toolProgress: {} })
   },
@@ -331,13 +341,18 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       break
     }
 
-    case 'error':
+    case 'error': {
+      // 用户消息在主进程已经落库了，这里重新拉一次把本地占位换成真实记录，
+      // 否则它一直带着假 id，回退时会因为找不到消息而报错
+      const messages = await window.api.message.list(event.sessionId)
       useChatStore.setState({
+        messages,
         draft: { ...draft, error: event.message },
         permission: null,
         toolProgress: {}
       })
       break
+    }
 
     default:
       break

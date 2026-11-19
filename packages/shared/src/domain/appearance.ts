@@ -38,10 +38,12 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
   dim: 0.35
 }
 
-/** 外观设置：当前主题 + 背景图 */
+/** 外观设置：当前主题 + 背景图 + 对话展示开关 */
 export const appearanceSettingsSchema = z.object({
   themeId: z.string().min(1),
-  background: backgroundSettingsSchema
+  background: backgroundSettingsSchema,
+  /** 对话里是否显示模型的思考过程；默认不显示，需要时在设置里打开 */
+  showReasoning: z.boolean().default(false)
 })
 
 export type AppearanceSettings = z.infer<typeof appearanceSettingsSchema>
