@@ -1,9 +1,23 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, screen, shell } from 'electron'
+import { BrowserWindow, nativeImage, screen, shell, type NativeImage } from 'electron'
 import { IpcChannels } from '@mini-coding/shared'
 
 let mainWindow: BrowserWindow | null = null
 let quickWindow: BrowserWindow | null = null
+
+/**
+ * 应用图标：build/ 与 out/ 同级，开发与打包后都是这个相对位置。
+ * 打包配置里把 build/icon.png 带进了产物，所以安装之后也读得到。
+ * 文件缺失时返回 null，交回系统默认图标，不影响启动。
+ */
+function appIcon(): NativeImage | null {
+  const file = join(__dirname, '../../build/icon.png')
+  if (!existsSync(file)) return null
+
+  const image = nativeImage.createFromPath(file)
+  return image.isEmpty() ? null : image
+}
 
 /**
  * 取主窗口。
@@ -27,6 +41,8 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     frame: false,
+    // 无边框窗口看不到标题栏图标，但任务栏用的就是这个
+    icon: appIcon() ?? undefined,
     backgroundColor: '#141417',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -79,6 +95,7 @@ export function showQuickWindow(): BrowserWindow {
       movable: true,
       alwaysOnTop: true,
       skipTaskbar: true,
+      icon: appIcon() ?? undefined,
       backgroundColor: '#141417',
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),

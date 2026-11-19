@@ -10,6 +10,8 @@ directories:
 files:
   - out/**/*
   - package.json
+  # 运行时窗口图标：主进程按 __dirname/../../build/icon.png 读取
+  - build/icon.png
   - '!**/*.map'
 
 # better-sqlite3 的 Electron ABI 产物由 pnpm setup:native 准备，

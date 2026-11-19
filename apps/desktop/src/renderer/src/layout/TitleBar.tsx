@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import { useLayoutStore } from '@renderer/stores/layout'
+// 与打包使用的图标同源：build/icon.png 由 diagram.svg 生成
+import appIcon from '../../../../build/icon.png'
 
 /** 自实现标题栏：无边框窗口的拖拽区与窗口控制按钮 */
 export function TitleBar() {
@@ -21,9 +23,7 @@ export function TitleBar() {
       )}
 
       <div className="flex items-center gap-2">
-        <span className="grid h-5 w-5 place-items-center rounded-md bg-primary text-[11px] font-semibold text-primary-fg">
-          m
-        </span>
+        <img src={appIcon} alt="" aria-hidden="true" className="h-6 w-6 shrink-0" />
         <span className="text-sm font-medium">mini-coding</span>
       </div>
 
