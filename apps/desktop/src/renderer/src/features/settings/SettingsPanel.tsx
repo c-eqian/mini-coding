@@ -49,7 +49,7 @@ const TAB_CONTENT: Partial<Record<SettingsTabId, ReactElement>> = {
   about: <AboutSettings />
 }
 
-/** 设置弹窗：居中对话框，顶部切换分区，可切换全屏 */
+/** 设置弹窗：居中对话框，左侧分区、右侧内容，可切换全屏 */
 export function SettingsPanel() {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
   const [fullscreen, setFullscreen] = useState(false)
@@ -86,7 +86,7 @@ export function SettingsPanel() {
         transition={{ duration: 0.16, ease: 'easeOut' }}
         className={cn(
           'relative z-10 flex min-h-0 flex-col overflow-hidden rounded-card border border-border bg-overlay shadow-2xl',
-          fullscreen ? 'h-full w-full' : 'h-[560px] max-h-full w-[760px] max-w-full'
+          fullscreen ? 'h-full w-full' : 'h-[560px] max-h-full w-[860px] max-w-full'
         )}
       >
         <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
@@ -114,33 +114,37 @@ export function SettingsPanel() {
           </div>
         </header>
 
-        <nav
-          role="tablist"
-          aria-label="设置分区"
-          className="flex shrink-0 items-center gap-1 border-b border-border px-3"
-        >
-          {SETTINGS_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs transition-colors',
-                activeTab === tab.id
-                  ? 'border-primary text-fg'
-                  : 'border-transparent text-fg-muted hover:text-fg'
-              )}
-            >
-              <tab.icon size={13} />
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+        {/* 左侧分区、右侧内容：tab 多了之后竖排更好扫读 */}
+        <div className="flex min-h-0 flex-1">
+          <nav
+            role="tablist"
+            aria-label="设置分区"
+            aria-orientation="vertical"
+            className="flex w-[150px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border p-2"
+          >
+            {SETTINGS_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
+                  activeTab === tab.id
+                    ? 'bg-surface-hover text-fg'
+                    : 'text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
+                )}
+              >
+                <tab.icon size={13} className="shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            ))}
+          </nav>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {TAB_CONTENT[activeTab] ?? <PlaceholderSettings tab={activeTab} />}
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            {TAB_CONTENT[activeTab] ?? <PlaceholderSettings tab={activeTab} />}
+          </div>
         </div>
       </motion.section>
     </div>

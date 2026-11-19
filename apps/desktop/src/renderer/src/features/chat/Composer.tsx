@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
+import { useLayoutStore } from '@renderer/stores/layout'
 import { usePluginStore } from '@renderer/stores/plugin'
 import { useSkillStore } from '@renderer/stores/skill'
 import {
@@ -32,13 +33,15 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   const [activeIndex, setActiveIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  /** 正在浏览的历史输入下标；null 表示没在浏览 */
-  const [historyIndex, setHistoryIndex] = useState<number | null>(null)
+  /** 正在浏览的历史输入下标；null 表示没在浏览。只影响交互，不必触发渲染 */
+  const historyRef = useRef<number | null>(null)
 
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** 按会话保存的草稿：切走再回来内容还在 */
   const drafts = useRef(new Map<string, string>())
+  /** 开始翻历史之前输入框里的内容，翻回底部时还原它 */
+  const draftBeforeHistory = useRef('')
   const previousSession = useRef<string | null>(null)
   const valueRef = useRef(value)
   valueRef.current = value
@@ -78,6 +81,45 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     []
   )
 
+  /** ↑ / ↓ 召回历史输入；返回是否接管了这次按键 */
+  const recallHistory = useCallback(
+    (direction: -1 | 1): boolean => {
+      const history = useChatStore
+        .getState()
+        .messages.filter((message) => message.role === 'user')
+        .map((message) => message.content)
+
+      if (history.length === 0) return false
+
+      if (direction === -1) {
+        const current = historyRef.current
+        // 第一次往上翻时，把输入框里现有的内容记下来（以 DOM 为准，见眼前即所得）
+        if (current === null) draftBeforeHistory.current = areaRef.current?.value ?? valueRef.current
+
+        const next = current === null ? history.length - 1 : Math.max(0, current - 1)
+        historyRef.current = next
+        setValue(history[next])
+        return true
+      }
+
+      const current = historyRef.current
+      if (current === null) return false
+
+      const next = current + 1
+      if (next >= history.length) {
+        // 翻过最早一条之后回到开始翻之前的内容
+        historyRef.current = null
+        setValue(draftBeforeHistory.current)
+        return true
+      }
+
+      historyRef.current = next
+      setValue(history[next])
+      return true
+    },
+    []
+  )
+
   // 切换会话时把当前内容存进旧会话的草稿，再把新会话的草稿取出来
   useEffect(() => {
     const previous = previousSession.current
@@ -85,7 +127,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
     if (previous) drafts.current.set(previous, valueRef.current)
     setValue(sessionId ? (drafts.current.get(sessionId) ?? '') : '')
-    setHistoryIndex(null)
+    historyRef.current = null
     previousSession.current = sessionId
   }, [sessionId])
 
@@ -94,9 +136,41 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
       areaRef.current?.focus()
     }
 
+    /**
+     * 输入框没聚焦时也能用 ↑ / ↓ 翻历史：
+     * 只要焦点不在可编辑区域、没有弹层、也没有在选文字，就抢过来并聚焦输入框。
+     */
+    function handleWindowKeyDown(event: globalThis.KeyboardEvent): void {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (useLayoutStore.getState().settingsVisible) return
+
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return
+      }
+
+      // 正在选文字时方向键是调整选区，不要抢
+      if (window.getSelection()?.toString()) return
+
+      const area = areaRef.current
+      if (!area) return
+
+      event.preventDefault()
+      area.focus()
+      recallHistory(event.key === 'ArrowUp' ? -1 : 1)
+    }
+
     window.addEventListener('focus-composer', focusComposer)
-    return () => window.removeEventListener('focus-composer', focusComposer)
-  }, [])
+    window.addEventListener('keydown', handleWindowKeyDown)
+    return () => {
+      window.removeEventListener('focus-composer', focusComposer)
+      window.removeEventListener('keydown', handleWindowKeyDown)
+    }
+  }, [recallHistory])
 
   const canSend = !disabled && !streaming && value.trim().length > 0
 
@@ -123,36 +197,6 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     areaRef.current?.focus()
   }
 
-  /** ↑ / ↓ 召回历史输入；返回是否接管了这次按键 */
-  function recallHistory(direction: -1 | 1): boolean {
-    const history = useChatStore
-      .getState()
-      .messages.filter((message) => message.role === 'user')
-      .map((message) => message.content)
-
-    if (history.length === 0) return false
-
-    if (direction === -1) {
-      const next = historyIndex === null ? history.length - 1 : Math.max(0, historyIndex - 1)
-      setHistoryIndex(next)
-      setValue(history[next])
-      return true
-    }
-
-    if (historyIndex === null) return false
-
-    const next = historyIndex + 1
-    if (next >= history.length) {
-      setHistoryIndex(null)
-      setValue(sessionId ? (drafts.current.get(sessionId) ?? '') : '')
-      return true
-    }
-
-    setHistoryIndex(next)
-    setValue(history[next])
-    return true
-  }
-
   function submit(): void {
     const text = value.trim()
     if (!text) return
@@ -165,12 +209,14 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
     if (!canSend) return
     setValue('')
-    setHistoryIndex(null)
+    historyRef.current = null
     if (sessionId) drafts.current.set(sessionId, '')
     onSend(
       text,
       selectedSkills.map((skill) => skill.id)
     )
+    // 发完继续留在输入框里，方便接着按 ↑ 翻历史或直接输入下一条
+    areaRef.current?.focus()
   }
 
   /** 选中一行：技能加入本轮选择，命令立即执行 */
@@ -237,7 +283,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     // 免得抢走多行编辑里正常的上下移动
     if (!menuOpen && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       const atStart = event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0
-      const browsing = historyIndex !== null
+      const browsing = historyRef.current !== null
       const takeOver =
         event.key === 'ArrowUp' ? browsing || atStart : browsing
 
@@ -302,7 +348,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
             disabled={disabled}
             onChange={(event) => {
               setValue(event.target.value)
-              setHistoryIndex(null)
+              historyRef.current = null
               // 每次输入都重新打开面板，Esc 关掉后继续输入还能再看到
               setDismissed(false)
             }}

@@ -1,9 +1,9 @@
 /**
  * 从仓库根目录的 diagram.svg 生成应用图标。
  *
- * 那张图是横向的文字标志（约 3.7:1），直接压进 1:1 图标会让文字糊成一团，
- * 因此只取其中的图形标记：渐变圆角方块、天线与 </>。
- * 做法是把 viewBox 收到图形那块，文字自然落在画布之外被裁掉。
+ * 源文件本身就是正方形的图标源（512×512，四周留了余量），
+ * 因此按它自己的 viewBox 渲染到画布上即可，不做任何裁切。
+ * 换了图形之后跑 `pnpm icon` 重新生成，再重新构建即可。
  *
  * 用法：pnpm --filter @mini-coding/desktop icon
  */
@@ -12,16 +12,19 @@ const { join } = require('node:path')
 const { app, BrowserWindow } = require('electron')
 
 const SIZE = 512
-/** 图形标记在 diagram.svg 里的位置（外坐标），四周留出余量 */
-const ICON_VIEW_BOX = '30 25 100 100'
 const SOURCE = join(__dirname, '../../../diagram.svg')
 const TARGET = join(__dirname, '../build/icon.png')
 
 async function main() {
-  // 原文只改两处：viewBox 收到图形那块，尺寸撑到画布
-  const svg = readFileSync(SOURCE, 'utf8')
-    .replace(/viewBox="[^"]*"/, `viewBox="${ICON_VIEW_BOX}"`)
-    .replace('<svg', `<svg width="${SIZE}" height="${SIZE}"`)
+  const source = readFileSync(SOURCE, 'utf8')
+  // 只把宽高撑到画布尺寸，viewBox 与内容原样保留
+  const svg = source.replace(/<svg([^>]*)>/, (match, attributes) => {
+    const cleaned = attributes
+      .replace(/\swidth="[^"]*"/, '')
+      .replace(/\sheight="[^"]*"/, '')
+
+    return `<svg${cleaned} width="${SIZE}" height="${SIZE}">`
+  })
 
   const html = `<!doctype html><html><head><meta charset="UTF-8" /><style>
     html, body { margin: 0; width: ${SIZE}px; height: ${SIZE}px; background: transparent; }
