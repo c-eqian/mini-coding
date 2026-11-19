@@ -28,6 +28,10 @@ interface SessionRow {
   id: string
   title: string
   project_id: string | null
+  /** 会话当前使用的模型与连接，用于按模型汇总 */
+  model?: string | null
+  model_config_id?: string | null
+  config_label?: string | null
 }
 
 function parseUsage(value: string | null): {
@@ -73,7 +77,13 @@ export function getUsageSummary(): UsageSummary {
   const messages = getDatabase()
     .prepare('SELECT session_id, role, content, reasoning, tool_calls, tool_status, usage, created_at FROM messages')
     .all() as MessageRow[]
-  const sessions = getDatabase().prepare('SELECT id, title, project_id FROM sessions').all() as SessionRow[]
+  const sessions = getDatabase()
+    .prepare(
+      `SELECT s.id, s.title, s.project_id, s.model, s.model_config_id, mc.label AS config_label
+         FROM sessions s
+    LEFT JOIN model_configs mc ON mc.id = s.model_config_id`
+    )
+    .all() as SessionRow[]
 
   const totals: UsageTotals = {
     promptTokens: 0,
@@ -87,7 +97,19 @@ export function getUsageSummary(): UsageSummary {
 
   const bySession = new Map<string, UsageBucket>()
   const byDay = new Map<string, UsageBucket>()
+  const byModel = new Map<string, UsageBucket>()
   const sessionTitles = new Map(sessions.map((session) => [session.id, session.title]))
+
+  // 会话 → 它所属的模型分组；同一个连接下的不同模型分开算
+  const sessionModels = new Map(
+    sessions.map((session) => [
+      session.id,
+      {
+        key: `${session.model_config_id ?? 'none'}:${session.model ?? 'default'}`,
+        label: `${session.config_label ?? '未命名连接'} · ${session.model ?? '默认模型'}`
+      }
+    ])
+  )
 
   for (const message of messages) {
     const key = message.session_id
@@ -100,6 +122,15 @@ export function getUsageSummary(): UsageSummary {
     const dayBucket = byDay.get(dayBucketKey) ?? emptyBucket(dayBucketKey, dayBucketKey)
     dayBucket.messages += 1
     byDay.set(dayBucketKey, dayBucket)
+
+    const modelInfo = sessionModels.get(key)
+    const modelBucket = modelInfo
+      ? (byModel.get(modelInfo.key) ?? emptyBucket(modelInfo.key, modelInfo.label))
+      : null
+    if (modelInfo && modelBucket) {
+      modelBucket.messages += 1
+      byModel.set(modelInfo.key, modelBucket)
+    }
 
     const usage = parseUsage(message.usage)
     if (!usage) {
@@ -120,6 +151,12 @@ export function getUsageSummary(): UsageSummary {
     dayBucket.promptTokens += usage.promptTokens
     dayBucket.completionTokens += usage.completionTokens
     dayBucket.totalTokens += usage.totalTokens
+
+    if (modelBucket) {
+      modelBucket.promptTokens += usage.promptTokens
+      modelBucket.completionTokens += usage.completionTokens
+      modelBucket.totalTokens += usage.totalTokens
+    }
   }
 
   // 只保留有对话的会话，用量高的排在前面
@@ -132,7 +169,11 @@ export function getUsageSummary(): UsageSummary {
     .sort((left, right) => right.key.localeCompare(left.key))
     .slice(0, MAX_DAYS)
 
-  return { totals, byDay: dayList, bySession: sessionList }
+  const modelList = [...byModel.values()]
+    .filter((bucket) => bucket.messages > 0)
+    .sort((left, right) => right.totalTokens - left.totalTokens || right.messages - left.messages)
+
+  return { totals, byDay: dayList, bySession: sessionList, byModel: modelList }
 }
 
 function renderMarkdown(session: SessionRow, messages: MessageRow[]): string {

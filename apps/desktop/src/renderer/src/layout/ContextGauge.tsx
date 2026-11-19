@@ -128,6 +128,10 @@ export function ContextGauge() {
           {usage.source === 'measured' ? '按上次请求实测' : '本地估算'}
         </p>
         <p className="text-fg-muted">窗口大小：{windowSourceLabel(usage.windowSource)}</p>
+        <p className="text-fg-muted">
+          自动压缩触发线 {formatTokens(usage.compaction.limitTokens)}
+          {usage.compaction.enabled ? '' : '（已关闭自动压缩）'}
+        </p>
 
         <div className="mt-2 space-y-0.5">
           {BREAKDOWN_ROWS.map((row) => {

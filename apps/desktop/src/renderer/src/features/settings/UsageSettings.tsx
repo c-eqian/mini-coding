@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart3, Download, Loader2 } from 'lucide-react'
+import { BarChart3, Cpu, Download, Loader2 } from 'lucide-react'
 import type { UsageExportFormat, UsageSummary } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { describeError } from '@renderer/lib/errors'
@@ -11,6 +11,8 @@ export function UsageSettings() {
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** 「按天」只看最近几天 */
+  const [range, setRange] = useState(30)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -69,6 +71,7 @@ export function UsageSettings() {
   }
 
   const { totals } = summary
+  const dayRows = summary.byDay.filter((bucket) => withinDays(bucket.key, range))
 
   return (
     <div className="space-y-4">
@@ -102,9 +105,30 @@ export function UsageSettings() {
       {notice && <p className="break-all text-[11px] text-fg-muted">{notice}</p>}
 
       <section className="space-y-2">
-        <p className="text-xs text-fg-muted">按天</p>
-        {summary.byDay.length === 0 ? (
-          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">还没有记录。</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-fg-muted">按天</p>
+          <div className="flex items-center gap-1">
+            {[7, 14, 30].map((days) => (
+              <button
+                key={days}
+                type="button"
+                aria-label={`最近 ${days} 天`}
+                onClick={() => setRange(days)}
+                className={cn(
+                  'rounded-md border px-1.5 py-0.5 text-[11px] transition-colors',
+                  range === days
+                    ? 'border-primary text-fg'
+                    : 'border-border text-fg-muted hover:text-fg'
+                )}
+              >
+                {days} 天
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {dayRows.length === 0 ? (
+          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">这段时间没有记录。</p>
         ) : (
           <table className="w-full text-[11px]">
             <thead className="text-fg-muted">
@@ -117,7 +141,7 @@ export function UsageSettings() {
               </tr>
             </thead>
             <tbody>
-              {summary.byDay.map((bucket) => (
+              {dayRows.map((bucket) => (
                 <tr key={bucket.key} className="border-b border-border/50 text-fg-muted">
                   <td className="py-1">{bucket.label}</td>
                   <td className="py-1 text-right">{bucket.messages}</td>
@@ -128,6 +152,29 @@ export function UsageSettings() {
               ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <p className="text-xs text-fg-muted">按模型</p>
+        {summary.byModel.length === 0 ? (
+          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">还没有记录。</p>
+        ) : (
+          <ul className="space-y-1">
+            {summary.byModel.map((bucket) => (
+              <li
+                key={bucket.key}
+                className="flex items-center gap-2 rounded bg-overlay px-2 py-1.5 text-[11px] text-fg-muted"
+              >
+                <Cpu size={11} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate" title={bucket.label}>
+                  {bucket.label}
+                </span>
+                <span className="shrink-0">{bucket.messages} 条</span>
+                <span className="shrink-0 text-fg">{bucket.totalTokens} tokens</span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -165,6 +212,13 @@ export function UsageSettings() {
       </section>
     </div>
   )
+}
+
+/** 日期键（YYYY-MM-DD）是否落在最近 days 天里 */
+function withinDays(key: string, days: number): boolean {
+  const target = new Date(`${key}T00:00:00`).getTime()
+  if (Number.isNaN(target)) return true
+  return target >= Date.now() - days * 24 * 60 * 60 * 1000
 }
 
 function StatCard({ label, value }: { label: string; value: number }) {

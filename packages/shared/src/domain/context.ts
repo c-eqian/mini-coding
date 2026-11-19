@@ -47,6 +47,10 @@ export const contextUsageSchema = z.object({
   compaction: z.object({
     enabled: z.boolean(),
     thresholdTokens: z.number(),
+    /** 窗口可用时按这个比例触发 */
+    thresholdRatio: z.number(),
+    /** 实际生效的触发线 */
+    limitTokens: z.number(),
     compressedCount: z.number(),
     updatedAt: z.number().nullable()
   })

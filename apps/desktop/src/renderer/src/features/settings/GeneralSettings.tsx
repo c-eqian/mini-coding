@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Loader2, Minimize2, Zap } from 'lucide-react'
 import type { CompactionSettings, QuickSettings, QuickState } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
@@ -6,6 +6,47 @@ import { useChatStore } from '@renderer/stores/chat'
 import { useCompactionStore } from '@renderer/stores/compaction'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
 import { useSkillStore } from '@renderer/stores/skill'
+
+/** 录制时按键名到 Electron accelerator 名称的映射 */
+const KEY_NAMES: Record<string, string> = {
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  ' ': 'Space',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown'
+}
+
+/**
+ * 把一次按键翻译成 Electron 的 accelerator 写法。
+ * 只认 Ctrl / Alt / Shift 加一个主键；没有修饰键的单字符会被拒绝——
+ * 那种组合注册成全局快捷键会把正常打字也抢走。
+ */
+function acceleratorFromEvent(event: KeyboardEvent<HTMLButtonElement>): string | null {
+  const { key } = event
+  if (key === 'Control' || key === 'Alt' || key === 'Shift' || key === 'Meta') return null
+
+  const parts: string[] = []
+  if (event.ctrlKey) parts.push('Ctrl')
+  if (event.altKey) parts.push('Alt')
+  if (event.shiftKey) parts.push('Shift')
+
+  let main = KEY_NAMES[key] ?? null
+  if (!main && key.length === 1) main = key.toUpperCase()
+  if (!main && /^F\d{1,2}$/.test(key)) main = key
+  if (!main) return null
+
+  if (parts.length === 0 && main.length === 1) return null
+
+  return [...parts, main].join('+')
+}
 
 /** 通用设置：上下文压缩的参数，以及快捷弹窗的开关 */
 export function GeneralSettings() {
@@ -23,11 +64,15 @@ export function GeneralSettings() {
 
   // 数值输入先在本地编辑，失焦时才保存，避免每敲一个字就发一次请求
   const [threshold, setThreshold] = useState('')
+  const [ratio, setRatio] = useState('')
   const [turns, setTurns] = useState('')
 
   // 快捷弹窗：状态来自主进程，registered 反映按键是否真的占用成功
   const [quick, setQuick] = useState<QuickState | null>(null)
   const [accelerator, setAccelerator] = useState('')
+  /** 正在等待用户按键 */
+  const [recording, setRecording] = useState(false)
+  const [acceleratorError, setAcceleratorError] = useState<string | null>(null)
 
   useEffect(() => {
     // 带上当前选中的技能：技能正文会进系统提示，估算要算进去
@@ -50,6 +95,7 @@ export function GeneralSettings() {
   useEffect(() => {
     if (!settings) return
     setThreshold(String(settings.threshold))
+    setRatio(String(Math.round(settings.thresholdRatio * 100)))
     setTurns(String(settings.keepRecentTurns))
   }, [settings])
 
@@ -99,7 +145,31 @@ export function GeneralSettings() {
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">触发阈值（估算 tokens）</span>
+            <span className="text-xs text-fg-muted">触发比例（窗口的 %）</span>
+            <input
+              type="number"
+              aria-label="触发比例"
+              min={10}
+              max={95}
+              step={5}
+              value={ratio}
+              disabled={!settings || busy}
+              onChange={(event) => setRatio(event.target.value)}
+              onBlur={() => {
+                const value = Number(ratio)
+                const next = Math.round(value) / 100
+                if (Number.isFinite(value) && value >= 10 && value <= 95 && next !== settings?.thresholdRatio) {
+                  update({ thresholdRatio: next })
+                } else if (settings) {
+                  setRatio(String(Math.round(settings.thresholdRatio * 100)))
+                }
+              }}
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-xs text-fg-muted">触发阈值（窗口未知时）</span>
             <input
               type="number"
               aria-label="触发阈值"
@@ -190,7 +260,7 @@ export function GeneralSettings() {
               {!sessionId
                 ? '还没有会话，先开始一轮对话再压缩'
                 : state
-                  ? `上下文约 ${state.estimatedTokens} tokens · 阈值 ${state.settings.threshold}`
+                  ? `上下文约 ${state.estimatedTokens} tokens · 触发线 ${state.limitTokens}`
                   : '正在读取…'}
             </p>
           </div>
@@ -263,21 +333,46 @@ export function GeneralSettings() {
         <div className="flex items-end gap-2">
           <label className="flex-1 space-y-1">
             <span className="text-xs text-fg-muted">快捷键</span>
-            <input
+            <button
+              type="button"
               aria-label="快捷键"
-              value={accelerator}
               disabled={!quick}
-              onChange={(event) => setAccelerator(event.target.value)}
-              onBlur={() => {
-                const value = accelerator.trim()
-                if (!value || value === quick?.accelerator) {
-                  setAccelerator(quick?.accelerator ?? '')
+              onClick={() => {
+                setAcceleratorError(null)
+                setRecording(true)
+              }}
+              onBlur={() => setRecording(false)}
+              onKeyDown={(event) => {
+                if (!recording) return
+
+                // 录制期间按键不应该触发别的行为
+                event.preventDefault()
+
+                if (event.key === 'Escape') {
+                  setRecording(false)
                   return
                 }
-                void updateQuick({ accelerator: value })
+
+                const next = acceleratorFromEvent(event)
+                if (!next) {
+                  setAcceleratorError('需要带 Ctrl / Alt / Shift，或换一个按键')
+                  return
+                }
+
+                setRecording(false)
+                setAcceleratorError(null)
+                setAccelerator(next)
+                void updateQuick({ accelerator: next })
               }}
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 font-mono text-xs outline-none transition-colors focus:border-primary"
-            />
+              className={cn(
+                'w-full rounded-md border px-2 py-1.5 text-left font-mono text-xs outline-none transition-colors disabled:opacity-40',
+                recording
+                  ? 'border-primary bg-overlay text-fg'
+                  : 'border-border bg-overlay text-fg hover:border-primary/60'
+              )}
+            >
+              {recording ? '按下组合键…' : accelerator || '点击后按下组合键'}
+            </button>
           </label>
 
           <button
@@ -291,6 +386,8 @@ export function GeneralSettings() {
             试一下
           </button>
         </div>
+
+        {acceleratorError && <p className="text-[11px] text-amber-400">{acceleratorError}</p>}
 
         {quick && (
           <p className={cn('text-[11px]', quick.error ? 'text-amber-400' : 'text-fg-muted')}>

@@ -1,11 +1,13 @@
 import { z } from 'zod'
 
-/** 压缩设置：阈值与保留轮数都按估算 token 与消息轮数计 */
+/** 压缩设置：触发线按窗口比例算，保留轮数按消息轮数算 */
 export const compactionSettingsSchema = z.object({
   /** 关掉之后只保留「立即压缩」这个手动入口 */
   enabled: z.boolean(),
-  /** 估算 token 超过这个值就压缩 */
+  /** 估算 token 超过触发线就压缩 */
   threshold: z.number().int().min(1000).max(2_000_000),
+  /** 窗口大小可用时，按窗口的这个比例作为触发线 */
+  thresholdRatio: z.number().min(0.1).max(0.95).default(0.8),
   /** 最近多少轮原样保留 */
   keepRecentTurns: z.number().int().min(1).max(50),
   /** 总结用的模型连接；为空表示用当前会话的模型 */
@@ -26,7 +28,9 @@ export const compactionStateSchema = z.object({
   /** 摘要的生成时间 */
   updatedAt: z.number().nullable(),
   /** 当前发给模型的上下文估算 token 数（含系统提示与摘要） */
-  estimatedTokens: z.number()
+  estimatedTokens: z.number(),
+  /** 实际生效的触发线：窗口可用时是窗口比例，否则是绝对阈值 */
+  limitTokens: z.number()
 })
 
 export type CompactionState = z.infer<typeof compactionStateSchema>

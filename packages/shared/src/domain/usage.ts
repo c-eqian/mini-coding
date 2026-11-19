@@ -34,7 +34,9 @@ export const usageSummarySchema = z.object({
   /** 近期的按天汇总，最新的在前 */
   byDay: z.array(usageBucketSchema),
   /** 按会话汇总，用量高的在前 */
-  bySession: z.array(usageBucketSchema)
+  bySession: z.array(usageBucketSchema),
+  /** 按「连接 + 模型」汇总，用量高的在前 */
+  byModel: z.array(usageBucketSchema)
 })
 
 export type UsageSummary = z.infer<typeof usageSummarySchema>

@@ -15,7 +15,8 @@ import {
   type CompactionState,
   type ContextBreakdown,
   type ContextUsage,
-  type Message
+  type Message,
+  type Session
 } from '@mini-coding/shared'
 import {
   clearCompaction,
@@ -60,6 +61,20 @@ export function saveCompactionSettings(input: CompactionSettings): CompactionSet
   const settings = compactionSettingsSchema.parse(input)
   writePreference(SETTINGS_KEY, settings)
   return settings
+}
+
+/**
+ * 自动压缩的触发线。
+ * 窗口大小可用（用户手填或内置表命中）时按比例算，不同模型各自按容量触发；
+ * 窗口只是默认兜底、说明我们并不真的知道它多大时，退回用户设的绝对阈值。
+ */
+function compactionLimit(session: Session, settings: CompactionSettings): number {
+  const config = session.modelConfigId ? findModelConfig(session.modelConfigId) : null
+  const model = session.model ?? config?.model ?? config?.models[0] ?? null
+  const window = resolveContextWindow(config, model)
+
+  if (window.source === 'default') return settings.threshold
+  return Math.round(window.tokens * settings.thresholdRatio)
 }
 
 /** 只保留可见消息；回退隐藏的部分不参与上下文 */
@@ -284,7 +299,12 @@ export async function prepareRunContext(input: {
   const settings = getCompactionSettings()
   const baseline = await assemble(input.sessionId, input.skillIds, input.toolTokens ?? 0)
 
-  if (!settings.enabled || baseline.estimatedTokens <= settings.threshold) return baseline
+  if (!settings.enabled) return baseline
+
+  // 触发线可能跟着窗口走，所以拿到会话之后才算
+  const session = findSession(input.sessionId)
+  const limit = session ? compactionLimit(session, settings) : settings.threshold
+  if (baseline.estimatedTokens <= limit) return baseline
 
   const outcome = await compact(input.sessionId, settings, input.signal)
   if (!outcome.compacted) return baseline
@@ -306,9 +326,14 @@ export async function getCompactionState(
       summary: null,
       compressedCount: 0,
       updatedAt: null,
-      estimatedTokens: 0
+      estimatedTokens: 0,
+      // 没有会话就没有模型，触发线只能是绝对阈值
+      limitTokens: settings.threshold
     }
   }
+
+  const session = findSession(sessionId)
+  if (!session) throw new Error('会话不存在')
 
   const compaction = activeCompaction(sessionId)
   const context = await assemble(sessionId, skillIds, estimateToolSchemaTokens())
@@ -319,7 +344,8 @@ export async function getCompactionState(
     summary: compaction?.summary ?? null,
     compressedCount: compaction?.compressedCount ?? 0,
     updatedAt: compaction?.updatedAt ?? null,
-    estimatedTokens: context.estimatedTokens
+    estimatedTokens: context.estimatedTokens,
+    limitTokens: compactionLimit(session, settings)
   }
 }
 
@@ -370,6 +396,8 @@ export async function getContextUsage(
     compaction: {
       enabled: settings.enabled,
       thresholdTokens: settings.threshold,
+      thresholdRatio: settings.thresholdRatio,
+      limitTokens: compactionLimit(session, settings),
       compressedCount: compaction?.compressedCount ?? 0,
       updatedAt: compaction?.updatedAt ?? null
     }

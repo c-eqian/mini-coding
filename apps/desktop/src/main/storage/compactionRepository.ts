@@ -90,11 +90,12 @@ export function removeCompaction(sessionId: string): void {
   clearCompaction(sessionId)
 }
 
-/** 压缩设置的默认值：阈值按常见模型的上下文留出余量 */
+/** 压缩设置的默认值：窗口可用时按窗口的 80% 触发，窗口靠猜时退回 24k */
 export function defaultCompactionSettings(): CompactionSettings {
   return {
     enabled: true,
     threshold: 24_000,
+    thresholdRatio: 0.8,
     keepRecentTurns: 4,
     summaryModelConfigId: null,
     summaryModel: null

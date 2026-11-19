@@ -36,8 +36,8 @@ const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: LucideIcon }[] = 
   { id: 'about', label: '关于', icon: Info }
 ]
 
-/** 已经接入内容的分区 */
-const TAB_CONTENT: Partial<Record<SettingsTabId, ReactElement>> = {
+/** 每个分区都有内容，类型上也不留缺口 */
+const TAB_CONTENT: Record<SettingsTabId, ReactElement> = {
   general: <GeneralSettings />,
   appearance: <AppearanceSettings />,
   models: <ModelSettings />,
@@ -144,20 +144,9 @@ export function SettingsPanel() {
             ))}
           </nav>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
-            {TAB_CONTENT[activeTab] ?? <PlaceholderSettings tab={activeTab} />}
-          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">{TAB_CONTENT[activeTab]}</div>
         </div>
       </motion.section>
     </div>
-  )
-}
-
-/** 尚未接入的设置页占位 */
-function PlaceholderSettings({ tab }: { tab: SettingsTabId }) {
-  const label = SETTINGS_TABS.find((item) => item.id === tab)?.label ?? ''
-
-  return (
-    <p className="text-xs leading-relaxed text-fg-muted">「{label}」设置将在后续里程碑接入。</p>
   )
 }

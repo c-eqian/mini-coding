@@ -20,6 +20,8 @@ interface MemoryStoreState {
   setEnabled: (enabled: boolean) => Promise<void>
   /** 删掉一条，其余保持原样写回 */
   removeEntry: (entry: string) => Promise<void>
+  /** 追加一条；已经有同样的条目就不再重复添加，返回是否真的加上了 */
+  addEntry: (entry: string) => Promise<boolean>
   clear: () => Promise<void>
   reveal: () => Promise<void>
   setNotice: (notice: MemoryNotice | null) => void
@@ -99,6 +101,35 @@ export const useMemoryStore = create<MemoryStoreState>((set, get) => ({
       set({ view: next, draft: next.content, notice: { kind: 'ok', text: '已删除' } })
     } catch (error) {
       set({ notice: { kind: 'error', text: describeError(error) } })
+    } finally {
+      set({ busy: false })
+    }
+  },
+
+  async addEntry(entry) {
+    const projectPath = get().projectPath
+    const view = get().view
+    if (!projectPath || !view) return false
+
+    const text = entry.trim()
+    if (!text) return false
+
+    const exists = view.entries.some((item) => item.trim().toLowerCase() === text.toLowerCase())
+    if (exists) {
+      set({ notice: { kind: 'error', text: '已经有同样的条目' } })
+      return false
+    }
+
+    const content = renderMemoryContent([...view.entries, text])
+
+    set({ busy: true })
+    try {
+      const next = await window.api.memory.save({ projectPath, content })
+      set({ view: next, draft: next.content, notice: { kind: 'ok', text: '已添加' } })
+      return true
+    } catch (error) {
+      set({ notice: { kind: 'error', text: describeError(error) } })
+      return false
     } finally {
       set({ busy: false })
     }

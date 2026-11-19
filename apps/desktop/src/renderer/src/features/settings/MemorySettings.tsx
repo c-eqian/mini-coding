@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Brain, FolderOpen, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Brain, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import { useMemoryStore } from '@renderer/stores/memory'
 import { useProjectStore } from '@renderer/stores/project'
@@ -20,12 +20,24 @@ export function MemorySettings() {
   const save = useMemoryStore((store) => store.save)
   const setEnabled = useMemoryStore((store) => store.setEnabled)
   const removeEntry = useMemoryStore((store) => store.removeEntry)
+  const addEntry = useMemoryStore((store) => store.addEntry)
   const clear = useMemoryStore((store) => store.clear)
   const reveal = useMemoryStore((store) => store.reveal)
+
+  /** 待追加的一条 */
+  const [newEntry, setNewEntry] = useState('')
 
   useEffect(() => {
     void load(activeProjectPath)
   }, [load, activeProjectPath])
+
+  /** 直接追加一条，不必去改原文 */
+  async function submitEntry(): Promise<void> {
+    const text = newEntry.trim()
+    if (!text) return
+    // 重复的条目不会被写入，这时保留输入让用户改
+    if (await addEntry(text)) setNewEntry('')
+  }
 
   if (!activeProjectPath) {
     return (
@@ -99,6 +111,30 @@ export function MemorySettings() {
               清空
             </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            aria-label="新增记忆"
+            value={newEntry}
+            disabled={busy}
+            placeholder="记一条约定，回车添加"
+            onChange={(event) => setNewEntry(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void submitEntry()
+            }}
+            className="min-w-0 flex-1 rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary disabled:opacity-40"
+          />
+          <button
+            type="button"
+            aria-label="添加记忆"
+            disabled={busy || newEntry.trim().length === 0}
+            onClick={() => void submitEntry()}
+            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+          >
+            <Plus size={11} />
+            添加
+          </button>
         </div>
 
         {entries.length === 0 ? (
