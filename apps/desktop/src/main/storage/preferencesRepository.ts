@@ -31,3 +31,8 @@ export function writePreference(key: string, value: unknown): void {
     )
     .run(key, JSON.stringify(value))
 }
+
+/** 删掉一项偏好；不存在时什么也不做 */
+export function removePreference(key: string): void {
+  getDatabase().prepare('DELETE FROM preferences WHERE key = ?').run(key)
+}

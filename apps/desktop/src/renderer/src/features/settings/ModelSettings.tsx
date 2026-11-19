@@ -12,6 +12,7 @@ export function ModelSettings() {
   const loading = useModelConfigStore((state) => state.loading)
   const load = useModelConfigStore((state) => state.load)
   const remove = useModelConfigStore((state) => state.remove)
+  const error = useModelConfigStore((state) => state.error)
 
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -43,6 +44,19 @@ export function ModelSettings() {
 
   return (
     <div className="space-y-3">
+      {error && (
+        <p className="flex items-center gap-2 break-all text-[11px] text-amber-400">
+          <span className="min-w-0 flex-1">{error}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-md border border-border px-2 py-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            重试
+          </button>
+        </p>
+      )}
+
       <div className="flex items-center justify-between">
         <p className="text-xs text-fg-muted">已配置 {configs.length} 个模型</p>
         <button

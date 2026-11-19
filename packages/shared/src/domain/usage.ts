@@ -22,7 +22,9 @@ export const usageTotalsSchema = z.object({
   messages: z.number(),
   sessions: z.number(),
   /** 统计口径：只有助手消息带 usage */
-  measuredTurns: z.number()
+  measuredTurns: z.number(),
+  /** 带了 usage 却读不出来的条数；不为 0 说明统计偏低 */
+  unreadableTurns: z.number()
 })
 
 export type UsageTotals = z.infer<typeof usageTotalsSchema>

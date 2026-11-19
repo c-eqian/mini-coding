@@ -7,11 +7,21 @@ import { useChatStore } from '@renderer/stores/chat'
 /** 设置页「关于」tab：版本、构建信息、数据目录与快捷键一览 */
 export function AboutSettings() {
   const [info, setInfo] = useState<AppInfo | null>(null)
+  const [failed, setFailed] = useState(false)
   const draft = useChatStore((state) => state.draft)
 
   useEffect(() => {
-    void window.api.app.info().then(setInfo)
+    window.api.app
+      .info()
+      .then(setInfo)
+      .catch(() => setFailed(true))
   }, [])
+
+  if (failed) {
+    return (
+      <p className="py-12 text-center text-xs text-fg-muted">读取失败，重新打开设置页再试一次。</p>
+    )
+  }
 
   if (!info) {
     return (

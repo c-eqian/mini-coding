@@ -39,18 +39,32 @@ export const grepTool = defineTool({
     const maxResults = args.max_results ?? DEFAULT_MAX_RESULTS
 
     const matches: string[] = []
+    // 被跳过的文件也要说清楚，否则「搜不到」和「没搜」看起来一样
+    const skipped = { large: 0, binary: 0, unreadable: 0 }
 
-    for await (const file of walkFiles(root, context.signal)) {
+    for await (const file of walkFiles(
+      root,
+      context.signal,
+      () => {
+        skipped.unreadable += 1
+      }
+    )) {
       if (matches.length >= maxResults) break
       if (nameFilter && !nameFilter.test(basename(file))) continue
 
       try {
         const info = await stat(file)
-        if (info.size > MAX_FILE_BYTES) continue
+        if (info.size > MAX_FILE_BYTES) {
+          skipped.large += 1
+          continue
+        }
 
         const content = await readFile(file, 'utf8')
         // 含空字节基本可以判定为二进制文件
-        if (content.includes('\u0000')) continue
+        if (content.includes('\u0000')) {
+          skipped.binary += 1
+          continue
+        }
 
         const lines = content.split(/\r?\n/)
         for (let index = 0; index < lines.length; index += 1) {
@@ -59,14 +73,22 @@ export const grepTool = defineTool({
           if (matches.length >= maxResults) break
         }
       } catch {
+        skipped.unreadable += 1
         continue
       }
     }
 
-    if (matches.length === 0) return '没有找到匹配内容'
+    // 达到结果上限是提前结束的，这时再说「还有多少没搜」会误导
+    const reachedLimit = matches.length >= maxResults
+    const skippedTotal = skipped.large + skipped.binary + skipped.unreadable
+    const note =
+      !reachedLimit && skippedTotal > 0
+        ? `\n（另有 ${skippedTotal} 个未参与搜索：过大 ${skipped.large}、二进制 ${skipped.binary}、不可读 ${skipped.unreadable}）`
+        : ''
 
-    const suffix =
-      matches.length >= maxResults ? `\n…（已达上限 ${maxResults} 条，可能还有更多）` : ''
-    return matches.join('\n') + suffix
+    if (matches.length === 0) return `没有找到匹配内容${note}`
+
+    const suffix = reachedLimit ? `\n…（已达上限 ${maxResults} 条，可能还有更多）` : ''
+    return matches.join('\n') + suffix + note
   }
 })

@@ -48,6 +48,8 @@ interface ChatState {
   toolProgress: Record<string, ToolCallProgress>
   /** 等待用户确认的工具调用 */
   permission: PermissionRequest | null
+  /** 与错误无关的轻提示，例如跑满了工具调用步数 */
+  notice: string | null
   loading: boolean
   init: () => Promise<void>
   /** 切换到指定会话；传 null 表示当前没有会话 */
@@ -65,6 +67,7 @@ interface ChatState {
   /** 取消回退，恢复被隐藏的内容 */
   restore: () => Promise<void>
   dismissError: () => void
+  dismissNotice: () => void
 }
 
 function createDraft(): Draft {
@@ -132,6 +135,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   draft: null,
   toolProgress: {},
   permission: null,
+  notice: null,
   loading: false,
 
   async init() {
@@ -214,6 +218,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({
       messages: [...get().messages, createLocalMessage(sessionId, content)],
       draft: createDraft(),
+      notice: null,
       toolProgress: {}
     })
 
@@ -234,7 +239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (!sessionId || get().draft) return
 
     // 不带 prompt，让主进程复用已落库的最后一条用户消息
-    set({ draft: createDraft(), toolProgress: {} })
+    set({ draft: createDraft(), notice: null, toolProgress: {} })
 
     const { modelConfigId, model } = get()
     const { runId } = await window.api.agent.run({
@@ -281,6 +286,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   dismissError() {
     if (get().draft?.error) set({ draft: null })
+  },
+
+  dismissNotice() {
+    if (get().notice) set({ notice: null })
   }
 }))
 
@@ -340,6 +349,11 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
       break
     }
+
+    case 'capped':
+      // 不是失败：内容已经保留，只是不再继续调用工具
+      useChatStore.setState({ notice: event.message })
+      break
 
     case 'error': {
       // 用户消息在主进程已经落库了，这里重新拉一次把本地占位换成真实记录，

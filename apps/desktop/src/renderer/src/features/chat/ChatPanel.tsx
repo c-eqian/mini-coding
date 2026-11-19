@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Info, X } from 'lucide-react'
 import { AppToolbar } from '@renderer/layout/AppToolbar'
 import { PanelHeader } from '@renderer/components/ui/PanelHeader'
 import { useChatStore } from '@renderer/stores/chat'
@@ -37,6 +38,8 @@ export function ChatPanel() {
   const rewind = useChatStore((state) => state.rewind)
   const restore = useChatStore((state) => state.restore)
   const dismissError = useChatStore((state) => state.dismissError)
+  const notice = useChatStore((state) => state.notice)
+  const dismissNotice = useChatStore((state) => state.dismissNotice)
 
   const initProjects = useProjectStore((state) => state.init)
   // 项目技能跟着项目走，切换项目要重新扫描
@@ -97,6 +100,21 @@ export function ChatPanel() {
               onRetry={() => void retry()}
               onDismiss={dismissError}
             />
+          </div>
+        )}
+
+        {notice && (
+          <div className="mx-auto flex max-w-3xl items-start gap-2 rounded-card border border-border bg-surface-raised px-3 py-2 text-xs text-fg-muted">
+            <Info size={14} className="mt-0.5 shrink-0" />
+            <span className="min-w-0 flex-1">{notice}</span>
+            <button
+              type="button"
+              aria-label="关闭提示"
+              onClick={dismissNotice}
+              className="shrink-0 px-1 transition-colors hover:text-fg"
+            >
+              <X size={12} />
+            </button>
           </div>
         )}
 

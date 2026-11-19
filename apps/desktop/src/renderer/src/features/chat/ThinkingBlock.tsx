@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Brain, ChevronRight } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import { useAppearanceStore } from '@renderer/stores/appearance'
@@ -9,10 +9,27 @@ interface ThinkingBlockProps {
   streaming?: boolean
 }
 
-/** 思考过程折叠块：默认整块不显示，在设置里打开开关后才出现且保持折叠 */
+/**
+ * 思考过程折叠块。
+ * 生成中默认展开，方便看模型在推什么；这一轮结束后自动收起成一行。
+ * 整块是否出现由外观设置里的开关决定。
+ */
 export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(streaming)
   const showReasoning = useAppearanceStore((state) => state.showReasoning)
+  const bodyRef = useRef<HTMLParagraphElement>(null)
+
+  // 生成状态变化时跟着走：开始时展开，结束时收起
+  useEffect(() => {
+    setExpanded(streaming)
+  }, [streaming])
+
+  // 展开时始终看最新一段，否则一直在看开头
+  useEffect(() => {
+    if (!expanded || !streaming) return
+    const node = bodyRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [expanded, streaming, text])
 
   if (!showReasoning) return null
 
@@ -33,7 +50,10 @@ export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
       </button>
 
       {expanded && (
-        <p className="max-h-64 overflow-y-auto whitespace-pre-wrap border-t border-border px-2.5 py-2 text-xs leading-relaxed text-fg-muted">
+        <p
+          ref={bodyRef}
+          className="max-h-64 overflow-y-auto whitespace-pre-wrap border-t border-border px-2.5 py-2 text-xs leading-relaxed text-fg-muted"
+        >
           {text}
         </p>
       )}

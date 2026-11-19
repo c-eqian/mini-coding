@@ -1,9 +1,12 @@
 import { create } from 'zustand'
 import type { SkillImportResult, SkillView } from '@mini-coding/shared'
+import { describeError } from '@renderer/lib/errors'
 
 interface SkillState {
   skills: SkillView[]
   loading: boolean
+  /** 扫描失败的原因；有值时界面给一行可重试的提示 */
+  error: string | null
   /** 本轮已选中、随下一条消息一起发送的技能 */
   selected: string[]
   /** 最近一次扫描用的项目路径，其余操作刷新列表时复用 */
@@ -21,6 +24,7 @@ interface SkillState {
 export const useSkillStore = create<SkillState>((set, get) => ({
   skills: [],
   loading: false,
+  error: null,
   selected: [],
   projectPath: null,
 
@@ -33,7 +37,9 @@ export const useSkillStore = create<SkillState>((set, get) => ({
       const usable = new Set(
         skills.filter((skill) => skill.enabled && !skill.error).map((skill) => skill.id)
       )
-      set({ skills, selected: get().selected.filter((id) => usable.has(id)) })
+      set({ skills, selected: get().selected.filter((id) => usable.has(id)), error: null })
+    } catch (error) {
+      set({ error: describeError(error) })
     } finally {
       set({ loading: false })
     }

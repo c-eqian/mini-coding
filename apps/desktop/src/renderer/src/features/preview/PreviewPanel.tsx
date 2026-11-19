@@ -3,10 +3,14 @@ import { motion } from 'framer-motion'
 import { AlertCircle, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
 import type { FilePreview } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { describeError } from '@renderer/lib/errors'
 import { usePreviewStore } from '@renderer/stores/preview'
 import { Markdown } from '@renderer/features/chat/Markdown'
 
-type PanelState = { status: 'loading' } | { status: 'done'; preview: FilePreview }
+type PanelState =
+  | { status: 'loading' }
+  | { status: 'done'; preview: FilePreview }
+  | { status: 'failed'; reason: string }
 
 /** 右侧预览区：由对话里的「预览」按钮唤起，左边缘可拖拽调整宽度 */
 export function PreviewPanel() {
@@ -28,6 +32,9 @@ export function PreviewPanel() {
       .preview(root ? { path, root } : { path })
       .then((preview) => {
         if (alive) setState({ status: 'done', preview })
+      })
+      .catch((error: unknown) => {
+        if (alive) setState({ status: 'failed', reason: describeError(error) })
       })
 
     return () => {
@@ -107,6 +114,14 @@ export function PreviewPanel() {
             <div className="flex h-full items-center justify-center gap-2 text-xs text-fg-muted">
               <Loader2 size={14} className="animate-spin" />
               正在读取…
+            </div>
+          )}
+
+          {state.status === 'failed' && (
+            <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+              <FileQuestion size={18} className="text-fg-muted" />
+              <p className="text-sm">无法预览</p>
+              <p className="text-xs text-fg-muted">{state.reason}</p>
             </div>
           )}
 

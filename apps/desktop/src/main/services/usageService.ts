@@ -81,7 +81,8 @@ export function getUsageSummary(): UsageSummary {
     totalTokens: 0,
     messages: messages.length,
     sessions: sessions.length,
-    measuredTurns: 0
+    measuredTurns: 0,
+    unreadableTurns: 0
   }
 
   const bySession = new Map<string, UsageBucket>()
@@ -101,7 +102,11 @@ export function getUsageSummary(): UsageSummary {
     byDay.set(dayBucketKey, dayBucket)
 
     const usage = parseUsage(message.usage)
-    if (!usage) continue
+    if (!usage) {
+      // 有 usage 却解析不出来，说明这条统计不到，单独计数以便提示
+      if (message.usage !== null) totals.unreadableTurns += 1
+      continue
+    }
 
     totals.promptTokens += usage.promptTokens
     totals.completionTokens += usage.completionTokens

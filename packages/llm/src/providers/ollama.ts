@@ -25,7 +25,22 @@ function parseArguments(raw: string): unknown {
 }
 
 function toOllamaMessages(messages: ChatMessage[]): unknown[] {
+  // Ollama 按工具名把结果配回对应的调用，所以先收一份 id -> 名字的表
+  const toolNames = new Map<string, string>()
+  for (const message of messages) {
+    for (const call of message.toolCalls ?? []) toolNames.set(call.id, call.name)
+  }
+
   return messages.map((message) => {
+    if (message.role === 'tool') {
+      const name = message.toolCallId ? toolNames.get(message.toolCallId) : undefined
+      return {
+        role: 'tool',
+        content: message.content,
+        ...(name ? { tool_name: name } : {})
+      }
+    }
+
     if (message.role === 'assistant' && message.toolCalls?.length) {
       return {
         role: 'assistant',

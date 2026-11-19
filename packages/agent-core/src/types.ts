@@ -15,6 +15,7 @@ export type AgentEvent =
       toolCalls: ToolCall[] | null
       usage: TokenUsage | null
     }
+  | { type: 'capped'; message: string }
   | { type: 'error'; message: string }
 
 export interface AgentRunOptions {

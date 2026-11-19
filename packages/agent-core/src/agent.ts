@@ -155,5 +155,6 @@ export async function* runAgent(options: AgentRunOptions): AsyncIterable<AgentEv
     }
   }
 
-  yield { type: 'error', message: `已达到工具调用步数上限（${maxSteps}），停止本轮生成` }
+  // 步数用完不是失败：本轮已经产出的内容照常保留，只是不再继续调用工具
+  yield { type: 'capped', message: `已达到工具调用步数上限（${maxSteps}），可继续追问` }
 }

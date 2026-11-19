@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { PermissionDecision, PermissionRequest } from '@mini-coding/shared'
+import { readPreference, removePreference, writePreference } from '../storage/preferencesRepository'
 
 interface PendingPermission {
   runId: string
@@ -9,8 +10,38 @@ interface PendingPermission {
 }
 
 const pending = new Map<string, PendingPermission>()
-/** 用户选择「本次会话都允许」的工具，按会话记录 */
+
+/** 用户选择「本次会话都允许」的工具，按会话记录；内容与偏好里的备份保持一致 */
 const sessionGrants = new Map<string, Set<string>>()
+
+/** 授权键：按会话存放，重启后依然有效 */
+function grantsKey(sessionId: string): string {
+  return `permission.grants.${sessionId}`
+}
+
+/**
+ * 取某个会话的授权集合。
+ * 内存里没有时从偏好读一次，避免每次确认都查库。
+ */
+function loadGrants(sessionId: string): Set<string> {
+  const cached = sessionGrants.get(sessionId)
+  if (cached) return cached
+
+  const stored = readPreference<string[]>(grantsKey(sessionId))
+  const grants = new Set(Array.isArray(stored) ? stored : [])
+  sessionGrants.set(sessionId, grants)
+  return grants
+}
+
+function saveGrants(sessionId: string, grants: Set<string>): void {
+  writePreference(grantsKey(sessionId), [...grants])
+}
+
+/** 会话被删除时清掉它的授权 */
+export function clearPermissionGrants(sessionId: string): void {
+  sessionGrants.delete(sessionId)
+  removePreference(grantsKey(sessionId))
+}
 
 export interface PermissionGate {
   request: (request: Omit<PermissionRequest, 'requestId' | 'runId'>) => Promise<boolean>
@@ -26,7 +57,7 @@ export function createPermissionGate(
 ): PermissionGate {
   return {
     async request(input) {
-      if (sessionGrants.get(input.sessionId)?.has(input.call.name)) return true
+      if (loadGrants(input.sessionId).has(input.call.name)) return true
 
       const requestId = randomUUID()
 
@@ -52,9 +83,9 @@ export function resolvePermission(requestId: string, decision: PermissionDecisio
   pending.delete(requestId)
 
   if (decision === 'allow-session') {
-    const grants = sessionGrants.get(entry.sessionId) ?? new Set<string>()
+    const grants = loadGrants(entry.sessionId)
     grants.add(entry.toolName)
-    sessionGrants.set(entry.sessionId, grants)
+    saveGrants(entry.sessionId, grants)
   }
 
   entry.resolve(decision !== 'deny')

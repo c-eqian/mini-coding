@@ -5,6 +5,7 @@ import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
 import { useCompactionStore } from '@renderer/stores/compaction'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
+import { useSkillStore } from '@renderer/stores/skill'
 
 /** 通用设置：上下文压缩的参数，以及快捷弹窗的开关 */
 export function GeneralSettings() {
@@ -29,7 +30,8 @@ export function GeneralSettings() {
   const [accelerator, setAccelerator] = useState('')
 
   useEffect(() => {
-    void load(sessionId)
+    // 带上当前选中的技能：技能正文会进系统提示，估算要算进去
+    void load(sessionId, useSkillStore.getState().selected)
   }, [load, sessionId])
 
   useEffect(() => {

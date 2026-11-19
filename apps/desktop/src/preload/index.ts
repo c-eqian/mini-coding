@@ -202,7 +202,8 @@ const api = {
 
   compaction: {
     /** 读取压缩设置与当前会话的压缩情况；没有会话时只返回设置 */
-    get: (sessionId: string | null) => invoke(IpcChannels.compactionGet, { sessionId }),
+    get: (sessionId: string | null, skillIds: string[] = []) =>
+      invoke(IpcChannels.compactionGet, { sessionId, skillIds }),
     save: (input: CompactionSettings) => invoke(IpcChannels.compactionSave, input),
     /** 手动压缩一次，忽略阈值 */
     run: (sessionId: string) => invoke(IpcChannels.compactionRun, { sessionId })

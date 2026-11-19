@@ -75,5 +75,7 @@ export type AgentStreamEvent = { runId: string; sessionId: string } & (
   | { type: 'turn'; message: z.infer<typeof messageSchema> }
   | { type: 'done' }
   | { type: 'aborted'; message?: z.infer<typeof messageSchema> }
+  /** 这一轮跑到工具步数上限就停了，内容照常保留 */
+  | { type: 'capped'; message: string }
   | { type: 'error'; message: string }
 )

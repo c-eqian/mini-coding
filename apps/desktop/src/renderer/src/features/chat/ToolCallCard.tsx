@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Ban, Check, ChevronRight, Loader2, ShieldAlert, X, type LucideIcon } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import type { ToolCallStatus } from '@renderer/stores/chat'
-import { describeToolArgs, formatToolArgs } from './toolArgs'
+import { describeToolCall, formatToolArgs } from './toolArgs'
 
 interface StatusMeta {
   icon: LucideIcon
@@ -26,17 +26,18 @@ interface ToolCallCardProps {
   output: string
 }
 
-/** 一次工具调用：折叠时只占一行，展开后能看到入参和输出 */
+/** 一次工具调用：折叠时只占一行并说清做了什么，展开后能看到工具名、入参与输出 */
 export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) {
   const [expanded, setExpanded] = useState(false)
   const meta = STATUS_META[status]
   const Icon = meta.icon
-  const hint = describeToolArgs(args)
+  const { action, target } = describeToolCall(name, args)
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
       <button
         type="button"
+        title={name}
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-center gap-2 px-2.5 py-2 text-xs transition-colors hover:bg-surface-hover"
       >
@@ -45,13 +46,21 @@ export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) 
           className={cn('shrink-0 text-fg-muted transition-transform', expanded && 'rotate-90')}
         />
         <Icon size={12} className={cn('shrink-0', meta.className, meta.spin && 'animate-spin')} />
-        <span className="shrink-0 font-mono text-fg">{name}</span>
-        {hint && <span className="min-w-0 flex-1 truncate text-left font-mono text-fg-muted">{hint}</span>}
+        <span className="shrink-0">{action}</span>
+        {target && (
+          <span
+            className="min-w-0 flex-1 truncate text-left font-mono text-fg-muted"
+            title={target}
+          >
+            {target}
+          </span>
+        )}
         <span className={cn('ml-auto shrink-0', meta.className)}>{meta.label}</span>
       </button>
 
       {expanded && (
         <div className="space-y-2 border-t border-border px-2.5 py-2">
+          <p className="font-mono text-[11px] text-fg-muted">{name}</p>
           <pre className="max-h-40 overflow-auto rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
             {formatToolArgs(args)}
           </pre>

@@ -12,7 +12,7 @@ interface CompactionStoreState {
   loading: boolean
   busy: boolean
   notice: CompactionNotice | null
-  load: (sessionId: string | null) => Promise<void>
+  load: (sessionId: string | null, skillIds?: string[]) => Promise<void>
   save: (settings: CompactionSettings) => Promise<void>
   /** 手动压缩当前会话，忽略阈值 */
   run: () => Promise<void>
@@ -31,10 +31,10 @@ export const useCompactionStore = create<CompactionStoreState>((set, get) => ({
   busy: false,
   notice: null,
 
-  async load(sessionId) {
+  async load(sessionId, skillIds = []) {
     set({ sessionId, loading: true })
     try {
-      set({ state: await window.api.compaction.get(sessionId) })
+      set({ state: await window.api.compaction.get(sessionId, skillIds) })
     } catch (error) {
       set({ notice: { kind: 'error', text: describeError(error) } })
     } finally {

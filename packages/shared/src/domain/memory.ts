@@ -33,7 +33,9 @@ export type CompactionState = z.infer<typeof compactionStateSchema>
 
 export const compactionStateInputSchema = z.object({
   /** 没有会话时也能读到设置 */
-  sessionId: z.string().min(1).nullable()
+  sessionId: z.string().min(1).nullable(),
+  /** 当前选中的技能；技能正文会进系统提示，不带上估算会偏小 */
+  skillIds: z.array(z.string()).optional()
 })
 
 export type CompactionStateInput = z.infer<typeof compactionStateInputSchema>

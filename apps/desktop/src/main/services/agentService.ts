@@ -127,6 +127,8 @@ async function executeRun(
   let pendingReasoning = ''
   let producedOutput = false
   let failure: string | null = null
+  /** 跑到工具步数上限时的说明，收尾时一并告诉用户 */
+  let cappedNotice: string | null = null
 
   for await (const event of runAgent({
     provider,
@@ -186,6 +188,10 @@ async function executeRun(
         break
       }
 
+      case 'capped':
+        cappedNotice = event.message
+        break
+
       case 'error':
         failure = event.message
         break
@@ -220,6 +226,11 @@ async function executeRun(
   if (!producedOutput) {
     fail('模型没有返回内容')
     return
+  }
+
+  // 因为步数上限停下来时先说明一句，再收尾
+  if (cappedNotice) {
+    emit({ runId, sessionId: session.id, type: 'capped', message: cappedNotice })
   }
 
   emit({ runId, sessionId: session.id, type: 'done' })

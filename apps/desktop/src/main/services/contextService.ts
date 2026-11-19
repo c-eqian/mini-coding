@@ -86,6 +86,38 @@ function messagesAfter(sessionId: string, throughMessageId: string | null): Mess
   return index < 0 ? visible : visible.slice(index + 1)
 }
 
+/** 工具调用没有留下结果时的占位说明：中断或出错会让调用与结果脱节 */
+const MISSING_TOOL_RESULT = '（该工具调用没有执行完成，没有结果）'
+
+/**
+ * 补齐缺失的工具结果。
+ * 中断或出错时，assistant 的工具调用可能已经落库、结果还没落库；
+ * OpenAI / Anthropic 都要求每个工具调用都有对应的结果，缺一条整个请求就会被拒绝。
+ * 每个 call.id 必须各有一条结果，所以这里逐条补，不做合并。
+ */
+function repairToolResults(messages: ChatMessage[]): ChatMessage[] {
+  const answered = new Set<string>()
+  for (const message of messages) {
+    if (message.role === 'tool' && message.toolCallId) answered.add(message.toolCallId)
+  }
+
+  const repaired: ChatMessage[] = []
+
+  for (const message of messages) {
+    repaired.push(message)
+
+    if (message.role !== 'assistant' || !message.toolCalls?.length) continue
+
+    for (const call of message.toolCalls) {
+      if (answered.has(call.id)) continue
+      answered.add(call.id)
+      repaired.push({ role: 'tool', toolCallId: call.id, content: MISSING_TOOL_RESULT })
+    }
+  }
+
+  return repaired
+}
+
 /** 把落库的消息还原成模型可用的对话历史 */
 export function toChatMessages(history: Message[]): ChatMessage[] {
   const messages: ChatMessage[] = []
@@ -118,7 +150,7 @@ export function toChatMessages(history: Message[]): ChatMessage[] {
     messages.push({ role: 'user', content: item.content })
   }
 
-  return messages
+  return repairToolResults(messages)
 }
 
 /** 按当前摘要与技能组装上下文，并给出估算 token */
@@ -232,7 +264,10 @@ export async function prepareRunContext(input: {
 }
 
 /** 设置页与状态显示用的压缩概况；没有会话时只给出设置 */
-export async function getCompactionState(sessionId: string | null): Promise<CompactionState> {
+export async function getCompactionState(
+  sessionId: string | null,
+  skillIds: string[] = []
+): Promise<CompactionState> {
   const settings = getCompactionSettings()
 
   if (!sessionId) {
@@ -247,7 +282,7 @@ export async function getCompactionState(sessionId: string | null): Promise<Comp
   }
 
   const compaction = activeCompaction(sessionId)
-  const context = await assemble(sessionId)
+  const context = await assemble(sessionId, skillIds)
 
   return {
     settings,

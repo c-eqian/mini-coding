@@ -13,6 +13,7 @@ export function PluginSettings() {
   const removePlugin = usePluginStore((state) => state.removePlugin)
   const setEnabled = usePluginStore((state) => state.setEnabled)
   const reveal = usePluginStore((state) => state.reveal)
+  const error = usePluginStore((state) => state.error)
 
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -43,6 +44,19 @@ export function PluginSettings() {
 
   return (
     <div className="space-y-3">
+      {error && (
+        <p className="flex items-center gap-2 break-all text-[11px] text-amber-400">
+          <span className="min-w-0 flex-1">{error}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-md border border-border px-2 py-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            重试
+          </button>
+        </p>
+      )}
+
       <div className="flex items-center justify-between">
         <p className="text-xs text-fg-muted">已安装 {plugins.length} 个插件</p>
         <div className="flex items-center gap-1">

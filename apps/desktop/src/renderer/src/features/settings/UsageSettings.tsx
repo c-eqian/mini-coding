@@ -2,18 +2,24 @@ import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, Download, Loader2 } from 'lucide-react'
 import type { UsageExportFormat, UsageSummary } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { describeError } from '@renderer/lib/errors'
 
 /** 设置页「用量」tab：按天与按会话统计 token，并可导出对话记录 */
 export function UsageSettings() {
   const [summary, setSummary] = useState<UsageSummary | null>(null)
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
+    setFailed(false)
     try {
       setSummary(await window.api.usage.summary())
+    } catch (error) {
+      setFailed(true)
+      setNotice(describeError(error))
     } finally {
       setLoading(false)
     }
@@ -39,6 +45,21 @@ export function UsageSettings() {
   }
 
   if (!summary) {
+    if (failed) {
+      return (
+        <div className="flex flex-col items-center gap-2 py-12 text-center text-xs text-fg-muted">
+          <p className="break-all">统计失败：{notice}</p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="rounded-md border border-border px-2 py-1 transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            重试
+          </button>
+        </div>
+      )
+    }
+
     return (
       <div className="flex items-center justify-center gap-2 py-12 text-xs text-fg-muted">
         <Loader2 size={14} className={cn(loading && 'animate-spin')} />
@@ -61,6 +82,7 @@ export function UsageSettings() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] leading-relaxed text-fg-muted">
           共 {totals.sessions} 个会话，{totals.measuredTurns} 轮记录了用量。
+          {totals.unreadableTurns > 0 && `（另有 ${totals.unreadableTurns} 条记录读不出来）`}
         </p>
 
         <div className="flex shrink-0 items-center gap-1">
