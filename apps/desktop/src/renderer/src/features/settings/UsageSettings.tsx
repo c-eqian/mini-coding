@@ -71,20 +71,25 @@ export function UsageSettings() {
   }
 
   const { totals } = summary
+  const cacheRate =
+    totals.promptTokens > 0 ? Math.round((totals.cachedTokens / totals.promptTokens) * 100) : 0
   const dayRows = summary.byDay.filter((bucket) => withinDays(bucket.key, range))
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <StatCard label="总 tokens" value={totals.totalTokens} />
         <StatCard label="输入" value={totals.promptTokens} />
         <StatCard label="输出" value={totals.completionTokens} />
+        <StatCard label="缓存命中" value={totals.cachedTokens} />
+        <StatCard label="命中率" value={`${cacheRate}%`} />
         <StatCard label="消息" value={totals.messages} />
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] leading-relaxed text-fg-muted">
           共 {totals.sessions} 个会话，{totals.measuredTurns} 轮记录了用量。
+          {totals.cacheWriteTokens > 0 && `缓存写入 ${totals.cacheWriteTokens} tokens。`}
           {totals.unreadableTurns > 0 && `（另有 ${totals.unreadableTurns} 条记录读不出来）`}
         </p>
 
@@ -221,11 +226,11 @@ function withinDays(key: string, days: number): boolean {
   return target >= Date.now() - days * 24 * 60 * 60 * 1000
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-card border border-border bg-surface p-2.5">
       <p className="text-[11px] text-fg-muted">{label}</p>
-      <p className="mt-0.5 text-sm">{value.toLocaleString()}</p>
+      <p className="mt-0.5 text-sm">{typeof value === 'number' ? value.toLocaleString() : value}</p>
     </div>
   )
 }

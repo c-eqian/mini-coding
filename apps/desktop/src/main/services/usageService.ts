@@ -38,6 +38,8 @@ function parseUsage(value: string | null): {
   promptTokens: number
   completionTokens: number
   totalTokens: number
+  cachedTokens: number
+  cacheWriteTokens: number
 } | null {
   if (!value) return null
 
@@ -46,7 +48,10 @@ function parseUsage(value: string | null): {
     return {
       promptTokens: Number(parsed.promptTokens ?? 0),
       completionTokens: Number(parsed.completionTokens ?? 0),
-      totalTokens: Number(parsed.totalTokens ?? 0)
+      totalTokens: Number(parsed.totalTokens ?? 0),
+      // 老记录里没有这两个字段，读出来就是 0
+      cachedTokens: Number(parsed.cachedTokens ?? 0),
+      cacheWriteTokens: Number(parsed.cacheWriteTokens ?? 0)
     }
   } catch {
     return null
@@ -68,6 +73,8 @@ function emptyBucket(key: string, label: string): UsageBucket {
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    cachedTokens: 0,
+    cacheWriteTokens: 0,
     messages: 0
   }
 }
@@ -89,6 +96,8 @@ export function getUsageSummary(): UsageSummary {
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    cachedTokens: 0,
+    cacheWriteTokens: 0,
     messages: messages.length,
     sessions: sessions.length,
     measuredTurns: 0,
@@ -142,20 +151,28 @@ export function getUsageSummary(): UsageSummary {
     totals.promptTokens += usage.promptTokens
     totals.completionTokens += usage.completionTokens
     totals.totalTokens += usage.totalTokens
+    totals.cachedTokens += usage.cachedTokens
+    totals.cacheWriteTokens += usage.cacheWriteTokens
     totals.measuredTurns += 1
 
     sessionBucket.promptTokens += usage.promptTokens
     sessionBucket.completionTokens += usage.completionTokens
     sessionBucket.totalTokens += usage.totalTokens
+    sessionBucket.cachedTokens += usage.cachedTokens
+    sessionBucket.cacheWriteTokens += usage.cacheWriteTokens
 
     dayBucket.promptTokens += usage.promptTokens
     dayBucket.completionTokens += usage.completionTokens
     dayBucket.totalTokens += usage.totalTokens
+    dayBucket.cachedTokens += usage.cachedTokens
+    dayBucket.cacheWriteTokens += usage.cacheWriteTokens
 
     if (modelBucket) {
       modelBucket.promptTokens += usage.promptTokens
       modelBucket.completionTokens += usage.completionTokens
       modelBucket.totalTokens += usage.totalTokens
+      modelBucket.cachedTokens += usage.cachedTokens
+      modelBucket.cacheWriteTokens += usage.cacheWriteTokens
     }
   }
 

@@ -16,6 +16,8 @@ interface GeminiStreamPayload {
     promptTokenCount?: number
     candidatesTokenCount?: number
     totalTokenCount?: number
+    /** 隐式缓存的命中数，是 promptTokenCount 的子集 */
+    cachedContentTokenCount?: number
   }
 }
 
@@ -115,7 +117,13 @@ export function createGeminiProvider(config: ProviderConfig): Provider {
       await ensureResponseOk(response, 'Gemini')
 
       let finishReason = 'stop'
-      let usage: { promptTokens: number; completionTokens: number; totalTokens: number } | null = null
+      let usage: {
+        promptTokens: number
+        completionTokens: number
+        totalTokens: number
+        cachedTokens: number
+        cacheWriteTokens: number
+      } | null = null
       // Gemini 的工具调用没有 id，这里自增生成一个稳定标识
       let callSequence = 0
 
@@ -147,7 +155,10 @@ export function createGeminiProvider(config: ProviderConfig): Provider {
           usage = {
             promptTokens: payload.usageMetadata.promptTokenCount ?? 0,
             completionTokens: payload.usageMetadata.candidatesTokenCount ?? 0,
-            totalTokens: payload.usageMetadata.totalTokenCount ?? 0
+            totalTokens: payload.usageMetadata.totalTokenCount ?? 0,
+            // 隐式缓存同样是服务端自动生效的，这里只做记录
+            cachedTokens: payload.usageMetadata.cachedContentTokenCount ?? 0,
+            cacheWriteTokens: 0
           }
         }
       }

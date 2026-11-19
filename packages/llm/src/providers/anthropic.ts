@@ -5,6 +5,9 @@ import { joinUrl } from '../url'
 const DEFAULT_MAX_TOKENS = 4096
 const ANTHROPIC_VERSION = '2023-06-01'
 
+/** 显式前缀缓存断点；OpenAI / DeepSeek / Gemini 是服务端自动做的，不需要标 */
+const CACHE_CONTROL = { type: 'ephemeral' }
+
 interface AnthropicContentBlock {
   type: string
   text?: string
@@ -13,11 +16,21 @@ interface AnthropicContentBlock {
   input?: unknown
   tool_use_id?: string
   content?: unknown
+  cache_control?: { type: string }
 }
 
 interface AnthropicMessage {
   role: 'user' | 'assistant'
   content: AnthropicContentBlock[]
+}
+
+interface AnthropicUsage {
+  input_tokens?: number
+  output_tokens?: number
+  /** 命中缓存、按折扣计费的输入 token */
+  cache_read_input_tokens?: number
+  /** 写入缓存、按加价计费的输入 token */
+  cache_creation_input_tokens?: number
 }
 
 interface AnthropicStreamEvent {
@@ -31,8 +44,8 @@ interface AnthropicStreamEvent {
     partial_json?: string
     stop_reason?: string | null
   }
-  message?: { usage?: { input_tokens?: number; output_tokens?: number } }
-  usage?: { input_tokens?: number; output_tokens?: number }
+  message?: { usage?: AnthropicUsage }
+  usage?: AnthropicUsage
   error?: { type?: string; message?: string }
 }
 
@@ -103,6 +116,16 @@ function toAnthropicMessages(messages: ChatMessage[]): {
   }
 }
 
+/**
+ * 在最后一条消息的末尾块打断点，下一轮就能复用「工具 + 系统 + 已有对话」这段前缀。
+ * 前缀必须逐字节相同才会命中，所以系统提示的构造要保持确定性。
+ */
+function markCacheBreakpoint(messages: AnthropicMessage[]): void {
+  const last = messages[messages.length - 1]
+  const block = last?.content[last.content.length - 1]
+  if (block) block.cache_control = CACHE_CONTROL
+}
+
 /** Anthropic Messages API 适配器 */
 export function createAnthropicProvider(config: ProviderConfig): Provider {
   return {
@@ -111,6 +134,7 @@ export function createAnthropicProvider(config: ProviderConfig): Provider {
 
     async *streamChat(request) {
       const { system, messages } = toAnthropicMessages(request.messages)
+      markCacheBreakpoint(messages)
 
       const body: Record<string, unknown> = {
         model: request.model,
@@ -118,7 +142,8 @@ export function createAnthropicProvider(config: ProviderConfig): Provider {
         messages,
         stream: true
       }
-      if (system) body.system = system
+      // 前缀顺序是「工具 → 系统 → 消息」，标在系统末尾即可连带缓存工具 schema
+      if (system) body.system = [{ type: 'text', text: system, cache_control: CACHE_CONTROL }]
       if (request.temperature !== undefined) body.temperature = request.temperature
       if (request.tools?.length) {
         body.tools = request.tools.map((tool) => ({
@@ -143,6 +168,8 @@ export function createAnthropicProvider(config: ProviderConfig): Provider {
       // 工具调用的参数同样是分片下发，按 content block 的 index 累积
       const pendingCalls = new Map<number, { id: string; name: string; args: string }>()
       let promptTokens = 0
+      let cachedTokens = 0
+      let cacheWriteTokens = 0
       let completionTokens = 0
       let finishReason = 'stop'
 
@@ -154,7 +181,11 @@ export function createAnthropicProvider(config: ProviderConfig): Provider {
         }
 
         if (payload.type === 'message_start') {
-          promptTokens = payload.message?.usage?.input_tokens ?? 0
+          const usage = payload.message?.usage
+          cachedTokens = usage?.cache_read_input_tokens ?? 0
+          cacheWriteTokens = usage?.cache_creation_input_tokens ?? 0
+          // Anthropic 的 input_tokens 不含缓存读写，补齐成「总输入」才能和别的供应商比
+          promptTokens = (usage?.input_tokens ?? 0) + cachedTokens + cacheWriteTokens
           continue
         }
 
@@ -202,7 +233,9 @@ export function createAnthropicProvider(config: ProviderConfig): Provider {
         usage: {
           promptTokens,
           completionTokens,
-          totalTokens: promptTokens + completionTokens
+          totalTokens: promptTokens + completionTokens,
+          cachedTokens,
+          cacheWriteTokens
         }
       }
       yield { type: 'done', finishReason }

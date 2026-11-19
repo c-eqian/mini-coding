@@ -23,6 +23,10 @@ interface OpenAiChunk {
     prompt_tokens?: number
     completion_tokens?: number
     total_tokens?: number
+    /** OpenAI 及多数兼容网关把缓存命中数放在这里 */
+    prompt_tokens_details?: { cached_tokens?: number } | null
+    /** DeepSeek 的独立字段写法 */
+    prompt_cache_hit_tokens?: number
   } | null
 }
 
@@ -128,7 +132,13 @@ export function createOpenAiProvider(config: ProviderConfig): Provider {
             usage: {
               promptTokens: chunk.usage.prompt_tokens ?? 0,
               completionTokens: chunk.usage.completion_tokens ?? 0,
-              totalTokens: chunk.usage.total_tokens ?? 0
+              totalTokens: chunk.usage.total_tokens ?? 0,
+              // 前缀缓存是服务端自动生效的，能拿到的只有这个命中数
+              cachedTokens:
+                chunk.usage.prompt_tokens_details?.cached_tokens ??
+                chunk.usage.prompt_cache_hit_tokens ??
+                0,
+              cacheWriteTokens: 0
             }
           }
         }

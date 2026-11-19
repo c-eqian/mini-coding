@@ -2,13 +2,17 @@ import { z } from 'zod'
 
 /** 一段时间或一个会话的用量汇总 */
 export const usageBucketSchema = z.object({
-  /** 日期（YYYY-MM-DD）或会话 id */
+  /** 日期（YYYY-MM-DD）、会话 id，或「连接 + 模型」的组合键 */
   key: z.string(),
   /** 展示用名称 */
   label: z.string(),
   promptTokens: z.number(),
   completionTokens: z.number(),
   totalTokens: z.number(),
+  /** 命中前缀缓存的输入 token，是 promptTokens 的子集 */
+  cachedTokens: z.number(),
+  /** 写入缓存的 token，按加价计费 */
+  cacheWriteTokens: z.number(),
   /** 消息条数（含用户与工具消息） */
   messages: z.number()
 })
@@ -19,6 +23,10 @@ export const usageTotalsSchema = z.object({
   promptTokens: z.number(),
   completionTokens: z.number(),
   totalTokens: z.number(),
+  /** 命中前缀缓存的输入 token，命中率 = cachedTokens / promptTokens */
+  cachedTokens: z.number(),
+  /** 写入缓存的 token */
+  cacheWriteTokens: z.number(),
   messages: z.number(),
   sessions: z.number(),
   /** 统计口径：只有助手消息带 usage */

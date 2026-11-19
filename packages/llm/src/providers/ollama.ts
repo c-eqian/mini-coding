@@ -133,7 +133,10 @@ export function createOllamaProvider(config: ProviderConfig): Provider {
             usage: {
               promptTokens: payload.prompt_eval_count ?? 0,
               completionTokens: payload.eval_count ?? 0,
-              totalTokens: (payload.prompt_eval_count ?? 0) + (payload.eval_count ?? 0)
+              totalTokens: (payload.prompt_eval_count ?? 0) + (payload.eval_count ?? 0),
+              // 本地推理不按 token 计费；这里的计数是否已排除 KV 复用的部分，文档没写清，按原样上报
+              cachedTokens: 0,
+              cacheWriteTokens: 0
             }
           }
           yield { type: 'done', finishReason: payload.done_reason ?? 'stop' }

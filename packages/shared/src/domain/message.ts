@@ -6,9 +6,14 @@ export type MessageRole = z.infer<typeof messageRoleSchema>
 
 /** 单次调用的 token 消耗 */
 export const tokenUsageSchema = z.object({
+  /** 总输入：各家口径不同（Anthropic 的 input_tokens 不含缓存部分），适配器统一补齐 */
   promptTokens: z.number(),
   completionTokens: z.number(),
-  totalTokens: z.number()
+  totalTokens: z.number(),
+  /** 命中前缀缓存的输入 token，是 promptTokens 的子集；供应商不报时为 0 */
+  cachedTokens: z.number().default(0),
+  /** 本次写入缓存的 token，Anthropic 会报且按加价计费；其他供应商为 0 */
+  cacheWriteTokens: z.number().default(0)
 })
 
 export type TokenUsage = z.infer<typeof tokenUsageSchema>
