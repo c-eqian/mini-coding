@@ -109,6 +109,11 @@ const migrations: Migration[] = [
          updated_at         INTEGER NOT NULL
        )`
     ]
+  },
+  {
+    // 上下文窗口大小，用于算上下文占用；为空表示按模型名推断
+    version: 6,
+    statements: [`ALTER TABLE model_configs ADD COLUMN context_window INTEGER`]
   }
 ]
 

@@ -19,6 +19,8 @@ export const modelConfigSchema = z.object({
   baseUrl: z.string().min(1),
   /** 明文密钥，仅存在于主进程内存与加密存储中 */
   apiKey: z.string(),
+  /** 上下文窗口（tokens）；留空则按模型名推断，推断不出走默认值 */
+  contextWindow: z.number().int().min(1000).optional(),
   createdAt: z.number(),
   updatedAt: z.number()
 })
@@ -42,7 +44,9 @@ export const saveModelConfigInputSchema = z.object({
   model: z.string().min(1),
   baseUrl: z.string().min(1),
   /** 留空表示沿用已保存的密钥 */
-  apiKey: z.string().optional()
+  apiKey: z.string().optional(),
+  /** 留空表示按模型名推断窗口大小 */
+  contextWindow: z.number().int().min(1000).optional()
 })
 
 export type SaveModelConfigInput = z.infer<typeof saveModelConfigInputSchema>

@@ -17,6 +17,7 @@ interface ModelConfigRow {
   model: string
   base_url: string
   api_key: string
+  context_window: number | null
   created_at: number
   updated_at: number
 }
@@ -35,6 +36,7 @@ function toModelConfig(row: ModelConfigRow): ModelConfig {
     model: models.includes(row.model) ? row.model : models[0],
     baseUrl: row.base_url,
     apiKey: decryptSecret(row.api_key),
+    contextWindow: row.context_window ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -49,6 +51,7 @@ export function toModelConfigView(config: ModelConfig): ModelConfigView {
     models: config.models,
     model: config.model,
     baseUrl: config.baseUrl,
+    contextWindow: config.contextWindow,
     createdAt: config.createdAt,
     updatedAt: config.updatedAt,
     hasApiKey: config.apiKey.length > 0
@@ -102,7 +105,8 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
     database
       .prepare(
         `UPDATE model_configs
-            SET provider_id = ?, label = ?, models = ?, model = ?, base_url = ?, api_key = ?, updated_at = ?
+            SET provider_id = ?, label = ?, models = ?, model = ?, base_url = ?, api_key = ?,
+                context_window = ?, updated_at = ?
           WHERE id = ?`
       )
       .run(
@@ -112,6 +116,7 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
         model,
         payload.baseUrl,
         apiKey,
+        payload.contextWindow ?? null,
         now,
         payload.id
       )
@@ -131,6 +136,7 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
     model,
     baseUrl: payload.baseUrl,
     apiKey: encryptSecret(payload.apiKey ?? ''),
+    contextWindow: payload.contextWindow,
     createdAt: now,
     updatedAt: now
   }
@@ -138,8 +144,8 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
   database
     .prepare(
       `INSERT INTO model_configs
-         (id, provider_id, label, models, model, base_url, api_key, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, provider_id, label, models, model, base_url, api_key, context_window, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       config.id,
@@ -149,6 +155,7 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
       config.model,
       config.baseUrl,
       config.apiKey,
+      config.contextWindow ?? null,
       config.createdAt,
       config.updatedAt
     )

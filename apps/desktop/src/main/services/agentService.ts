@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   BUILTIN_TOOLS,
   createToolRegistry,
+  estimateTokens,
   runAgent,
   type ToolContext
 } from '@mini-coding/agent-core'
@@ -91,12 +92,17 @@ async function executeRun(
   }
 
   const project = session.projectId ? findProject(session.projectId) : null
+
+  // 工具 schema 每轮都会发给模型，先建出来：压缩阈值与上下文用量都要把它算进去
+  const tools = createToolRegistry([...BUILTIN_TOOLS, ...getPluginToolDefinitions()])
+
   // 组装这一轮要发送的上下文：历史过长时先压缩，项目记忆与本轮技能一并注入。
   // 压缩只影响这次发送的内容，库里存的消息保持原样。
   const context = await prepareRunContext({
     sessionId: session.id,
     skillIds: input.skillIds,
-    signal: controller.signal
+    signal: controller.signal,
+    toolTokens: estimateTokens(JSON.stringify(tools.specs))
   })
   const messages: ChatMessage[] = [
     { role: 'system', content: context.systemPrompt },
@@ -135,7 +141,7 @@ async function executeRun(
     model,
     messages,
     signal: controller.signal,
-    tools: createToolRegistry([...BUILTIN_TOOLS, ...getPluginToolDefinitions()]),
+    tools,
     toolContext
   })) {
     switch (event.type) {

@@ -14,6 +14,8 @@ import type {
   CompactionSettings,
   CompactionState,
   CompactionStateInput,
+  ContextUsage,
+  ContextUsageInput,
   FilePreview,
   GitCommitInput,
   GitCommitResult,
@@ -119,6 +121,9 @@ export const IpcChannels = {
   compactionSave: 'compaction:save',
   compactionRun: 'compaction:run',
 
+  // 上下文用量
+  contextUsage: 'context:usage',
+
   // 记忆
   memoryGet: 'memory:get',
   memorySave: 'memory:save',
@@ -221,6 +226,8 @@ export interface IpcInvokeContract {
   [IpcChannels.compactionGet]: { req: CompactionStateInput; res: CompactionState }
   [IpcChannels.compactionSave]: { req: CompactionSettings; res: CompactionSettings }
   [IpcChannels.compactionRun]: { req: CompactionRunInput; res: CompactionResult }
+
+  [IpcChannels.contextUsage]: { req: ContextUsageInput; res: ContextUsage }
 
   [IpcChannels.memoryGet]: { req: MemoryInput; res: MemoryView }
   [IpcChannels.memorySave]: { req: MemorySaveInput; res: MemoryView }

@@ -1,16 +1,20 @@
 import {
   buildCompactionMessages,
-  buildSystemPrompt,
+  buildSystemPromptParts,
   estimateMessagesTokens,
   estimateTokens,
-  splitForCompaction
+  splitForCompaction,
+  type SystemPromptPartId
 } from '@mini-coding/agent-core'
 import { createProvider, type ChatMessage } from '@mini-coding/llm'
 import {
   compactionSettingsSchema,
+  resolveContextWindow,
   type CompactionResult,
   type CompactionSettings,
   type CompactionState,
+  type ContextBreakdown,
+  type ContextUsage,
   type Message
 } from '@mini-coding/shared'
 import {
@@ -28,6 +32,7 @@ import { findSession } from '../storage/sessionRepository'
 import { readMemoryEntries } from './memoryService'
 import { completeText } from './modelCompletion'
 import { readSkillInstructions } from './skillService'
+import { estimateToolSchemaTokens } from './toolSchema'
 
 const SETTINGS_KEY = 'compaction.settings'
 
@@ -37,6 +42,8 @@ export interface PreparedContext {
   chatMessages: ChatMessage[]
   /** 系统提示与对话内容的估算 token 合计 */
   estimatedTokens: number
+  /** 估算的分项，供上下文用量展示 */
+  breakdown: ContextBreakdown
   summary: string | null
   /** 本次是否刚做过压缩 */
   compacted: boolean
@@ -153,8 +160,12 @@ export function toChatMessages(history: Message[]): ChatMessage[] {
   return repairToolResults(messages)
 }
 
-/** 按当前摘要与技能组装上下文，并给出估算 token */
-async function assemble(sessionId: string, skillIds: string[] = []): Promise<PreparedContext> {
+/** 按当前摘要与技能组装上下文，并给出估算 token 与分项 */
+async function assemble(
+  sessionId: string,
+  skillIds: string[] = [],
+  toolTokens = 0
+): Promise<PreparedContext> {
   const session = findSession(sessionId)
   if (!session) throw new Error('会话不存在')
 
@@ -163,7 +174,7 @@ async function assemble(sessionId: string, skillIds: string[] = []): Promise<Pre
   const memory = await readMemoryEntries(project?.path ?? null)
   const compaction = activeCompaction(sessionId)
 
-  const systemPrompt = buildSystemPrompt({
+  const parts = buildSystemPromptParts({
     projectName: project?.name,
     projectPath: project?.path,
     skills: skills.length > 0 ? skills : undefined,
@@ -171,12 +182,28 @@ async function assemble(sessionId: string, skillIds: string[] = []): Promise<Pre
     summary: compaction?.summary ?? null
   })
 
+  const tokensOf = (id: SystemPromptPartId): number => {
+    const part = parts.find((item) => item.id === id)
+    return part ? estimateTokens(part.text) : 0
+  }
+
   const chatMessages = toChatMessages(messagesAfter(sessionId, compaction?.throughMessageId ?? null))
 
+  const breakdown: ContextBreakdown = {
+    base: tokensOf('base'),
+    project: tokensOf('project'),
+    summary: tokensOf('summary'),
+    memory: tokensOf('memory'),
+    skills: tokensOf('skills'),
+    history: estimateMessagesTokens(chatMessages),
+    tools: toolTokens
+  }
+
   return {
-    systemPrompt,
+    systemPrompt: parts.map((part) => part.text).join(''),
     chatMessages,
-    estimatedTokens: estimateTokens(systemPrompt) + estimateMessagesTokens(chatMessages),
+    breakdown,
+    estimatedTokens: Object.values(breakdown).reduce((sum, value) => sum + value, 0),
     summary: compaction?.summary ?? null,
     compacted: false
   }
@@ -251,16 +278,18 @@ export async function prepareRunContext(input: {
   sessionId: string
   skillIds?: string[]
   signal?: AbortSignal
+  /** 工具 schema 的估算占用，由调用方从工具注册表算出 */
+  toolTokens?: number
 }): Promise<PreparedContext> {
   const settings = getCompactionSettings()
-  const baseline = await assemble(input.sessionId, input.skillIds)
+  const baseline = await assemble(input.sessionId, input.skillIds, input.toolTokens ?? 0)
 
   if (!settings.enabled || baseline.estimatedTokens <= settings.threshold) return baseline
 
   const outcome = await compact(input.sessionId, settings, input.signal)
   if (!outcome.compacted) return baseline
 
-  return { ...(await assemble(input.sessionId, input.skillIds)), compacted: true }
+  return { ...(await assemble(input.sessionId, input.skillIds, input.toolTokens ?? 0)), compacted: true }
 }
 
 /** 设置页与状态显示用的压缩概况；没有会话时只给出设置 */
@@ -282,7 +311,7 @@ export async function getCompactionState(
   }
 
   const compaction = activeCompaction(sessionId)
-  const context = await assemble(sessionId, skillIds)
+  const context = await assemble(sessionId, skillIds, estimateToolSchemaTokens())
 
   return {
     settings,
@@ -291,6 +320,59 @@ export async function getCompactionState(
     compressedCount: compaction?.compressedCount ?? 0,
     updatedAt: compaction?.updatedAt ?? null,
     estimatedTokens: context.estimatedTokens
+  }
+}
+
+/** 上一次请求的真实输入量：取最后一条带 usage 的助手消息 */
+function lastMeasuredTokens(sessionId: string): number | null {
+  const messages = visibleMessages(sessionId)
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const usage = messages[index].usage
+    if (usage && usage.promptTokens > 0) return usage.promptTokens
+  }
+
+  return null
+}
+
+/**
+ * 当前会话的上下文占用。
+ * 优先用 provider 上报的真实输入量（含工具 schema，最准），没有时退回本地估算。
+ */
+export async function getContextUsage(
+  sessionId: string,
+  skillIds: string[] = []
+): Promise<ContextUsage> {
+  const session = findSession(sessionId)
+  if (!session) throw new Error('会话不存在')
+
+  const context = await assemble(sessionId, skillIds, estimateToolSchemaTokens())
+  const settings = getCompactionSettings()
+  const compaction = activeCompaction(sessionId)
+
+  const modelConfig = session.modelConfigId ? findModelConfig(session.modelConfigId) : null
+  const model = session.model ?? modelConfig?.model ?? modelConfig?.models[0] ?? null
+  const window = resolveContextWindow(modelConfig, model)
+
+  const measured = lastMeasuredTokens(sessionId)
+  const used = measured ?? context.estimatedTokens
+
+  return {
+    sessionId,
+    measuredTokens: measured,
+    estimatedTokens: context.estimatedTokens,
+    windowTokens: window.tokens,
+    windowSource: window.source,
+    // 保留一位小数就够，避免界面上跳来跳去
+    percent: window.tokens > 0 ? Math.round((used / window.tokens) * 1000) / 10 : 0,
+    source: measured === null ? 'estimated' : 'measured',
+    breakdown: context.breakdown,
+    compaction: {
+      enabled: settings.enabled,
+      thresholdTokens: settings.threshold,
+      compressedCount: compaction?.compressedCount ?? 0,
+      updatedAt: compaction?.updatedAt ?? null
+    }
   }
 }
 

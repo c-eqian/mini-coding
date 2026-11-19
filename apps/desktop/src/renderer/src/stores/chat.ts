@@ -6,6 +6,7 @@ import type {
   PermissionRequest,
   Session
 } from '@mini-coding/shared'
+import { useContextStore, refreshContextUsage } from '@renderer/stores/context'
 
 export type ToolCallStatus = 'running' | 'awaiting-permission' | 'success' | 'error' | 'denied'
 
@@ -175,6 +176,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         permission: null,
         toolProgress: {}
       })
+      useContextStore.getState().clear()
       return
     }
 
@@ -191,6 +193,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         permission: null,
         toolProgress: {}
       })
+      refreshContextUsage(session.id)
     } finally {
       set({ loading: false })
     }
@@ -339,6 +342,7 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       // toolProgress 继续保留，正在等待确认的卡片才不会退回「执行中」
       const messages = await window.api.message.list(event.sessionId)
       useChatStore.setState({ messages, draft: createDraft() })
+      refreshContextUsage(event.sessionId)
       break
     }
 
@@ -347,6 +351,7 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       const messages = await window.api.message.list(event.sessionId)
       // 运行结束后以落库的状态为准
       useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
+      refreshContextUsage(event.sessionId)
       break
     }
 
@@ -365,6 +370,7 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
         permission: null,
         toolProgress: {}
       })
+      refreshContextUsage(event.sessionId)
       break
     }
 

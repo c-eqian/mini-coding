@@ -11,10 +11,11 @@ import {
   Puzzle,
   SlidersHorizontal,
   Sparkles,
-  X
+  X,
+  type LucideIcon
 } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
-import { useLayoutStore } from '@renderer/stores/layout'
+import { useLayoutStore, type SettingsTabId } from '@renderer/stores/layout'
 import { AboutSettings } from './AboutSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { GeneralSettings } from './GeneralSettings'
@@ -24,7 +25,7 @@ import { PluginSettings } from './PluginSettings'
 import { SkillSettings } from './SkillSettings'
 import { UsageSettings } from './UsageSettings'
 
-const SETTINGS_TABS = [
+const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: LucideIcon }[] = [
   { id: 'general', label: '通用', icon: SlidersHorizontal },
   { id: 'appearance', label: '外观', icon: Palette },
   { id: 'models', label: '模型', icon: Cpu },
@@ -33,9 +34,7 @@ const SETTINGS_TABS = [
   { id: 'memory', label: '记忆', icon: Brain },
   { id: 'usage', label: '用量', icon: ChartColumn },
   { id: 'about', label: '关于', icon: Info }
-] as const
-
-type SettingsTabId = (typeof SETTINGS_TABS)[number]['id']
+]
 
 /** 已经接入内容的分区 */
 const TAB_CONTENT: Partial<Record<SettingsTabId, ReactElement>> = {
@@ -51,7 +50,10 @@ const TAB_CONTENT: Partial<Record<SettingsTabId, ReactElement>> = {
 
 /** 设置弹窗：居中对话框，左侧分区、右侧内容，可切换全屏 */
 export function SettingsPanel() {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
+  // 从状态栏的入口进来时可以指定分区，普通打开则回到默认分区
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(
+    () => useLayoutStore.getState().settingsTab ?? 'general'
+  )
   const [fullscreen, setFullscreen] = useState(false)
   const toggleSettings = useLayoutStore((state) => state.toggleSettings)
 

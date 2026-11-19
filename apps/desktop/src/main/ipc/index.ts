@@ -2,6 +2,7 @@ import { registerAgentIpc } from './agent'
 import { registerAppIpc } from './app'
 import { registerAppearanceIpc } from './appearance'
 import { registerCompactionIpc } from './compaction'
+import { registerContextIpc } from './context'
 import { registerFileIpc } from './file'
 import { registerGitIpc } from './git'
 import { registerMemoryIpc } from './memory'
@@ -31,6 +32,7 @@ export function registerIpcHandlers(): void {
   registerPluginIpc()
   registerGitIpc()
   registerCompactionIpc()
+  registerContextIpc()
   registerMemoryIpc()
   registerUsageIpc()
   registerQuickIpc()

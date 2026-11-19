@@ -8,6 +8,7 @@ import type {
   SaveModelConfigInput,
   TestResult
 } from '@mini-coding/shared'
+import { DEFAULT_CONTEXT_WINDOW, lookupContextWindow } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
 
@@ -40,6 +41,9 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
     initial?.baseUrl ?? presetOf(presets, initial?.providerId ?? presets[0].id).defaultBaseUrl
   )
   const [apiKey, setApiKey] = useState('')
+  const [contextWindow, setContextWindow] = useState(
+    initial?.contextWindow ? String(initial.contextWindow) : ''
+  )
   const [models, setModels] = useState<string[]>(initial?.models ?? [])
   const [defaultModel, setDefaultModel] = useState(initial?.model ?? '')
   const [draftModel, setDraftModel] = useState('')
@@ -49,6 +53,15 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
   const [error, setError] = useState<string | null>(null)
 
   const preset = presetOf(presets, providerId)
+  // 留空时按模型名推断，占位提示直接给出会用的数字
+  const inferredWindow =
+    lookupContextWindow(defaultModel || models[0] || null) ?? DEFAULT_CONTEXT_WINDOW
+  // 手填的窗口大小；填得不合法就当作没填
+  const parsedWindow = Number(contextWindow)
+  const contextWindowValue =
+    contextWindow.trim() && Number.isFinite(parsedWindow) && parsedWindow >= 1000
+      ? Math.round(parsedWindow)
+      : undefined
   // 编辑已有配置且未重填密钥时，沿用已保存的那份
   const keyReady = apiKey.length > 0 || Boolean(initial?.hasApiKey)
   const canSubmit =
@@ -143,7 +156,8 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
       models,
       model: defaultModel || models[0],
       baseUrl: baseUrl.trim(),
-      apiKey: apiKey.length > 0 ? apiKey : undefined
+      apiKey: apiKey.length > 0 ? apiKey : undefined,
+      contextWindow: contextWindowValue
     }
 
     try {
@@ -200,6 +214,17 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
               placeholder={initial?.hasApiKey ? '留空表示沿用已保存的密钥' : '粘贴密钥'}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <div className="col-span-2">
+          <Field label="上下文窗口（tokens）">
+            <input
+              type="number"
+              value={contextWindow}
+              onChange={(event) => setContextWindow(event.target.value)}
+              placeholder={`留空按模型名推断（${inferredWindow.toLocaleString()}）`}
               className={inputClass}
             />
           </Field>

@@ -200,6 +200,12 @@ const api = {
       invoke(IpcChannels.gitSync, { projectPath, action })
   },
 
+  context: {
+    /** 当前会话的上下文占用；技能正文会进系统提示，所以要把本轮选中的技能带上 */
+    usage: (sessionId: string, skillIds: string[] = []) =>
+      invoke(IpcChannels.contextUsage, { sessionId, skillIds })
+  },
+
   compaction: {
     /** 读取压缩设置与当前会话的压缩情况；没有会话时只返回设置 */
     get: (sessionId: string | null, skillIds: string[] = []) =>
