@@ -5,6 +5,7 @@ import { useAppShortcuts } from './lib/shortcuts'
 import { TitleBar } from './layout/TitleBar'
 import { StatusBar } from './layout/StatusBar'
 import { ThreeColumnLayout } from './layout/ThreeColumnLayout'
+import { UpdateBanner } from './layout/UpdateBanner'
 import { applyTheme } from './features/themes/applyTheme'
 import { useAppearanceStore } from './stores/appearance'
 
@@ -38,6 +39,7 @@ export function App() {
       )}
     >
       <TitleBar />
+      <UpdateBanner />
       <ThreeColumnLayout />
       <StatusBar />
     </div>

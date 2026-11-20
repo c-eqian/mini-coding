@@ -3,6 +3,7 @@ import { registerIpcHandlers } from './ipc'
 import { abortAllAgentRuns } from './services/agentService'
 import { reloadMcpServers, stopMcpServers } from './services/mcpService'
 import { killAllShells } from './services/shellService'
+import { initUpdater } from './services/updateService'
 import { registerPreviewProtocol, registerPreviewScheme } from './services/previewProtocol'
 import { applyQuickShortcut, getQuickSettings, releaseQuickShortcut } from './services/quickService'
 import { closeDatabase, getDatabase } from './storage/database'
@@ -36,6 +37,9 @@ if (!hasSingleInstanceLock) {
 
     // MCP 服务器是本机进程，启动失败也只记在设置页里，不影响主流程
     void reloadMcpServers().catch(() => undefined)
+
+    // 更新只在后台查一次，用户不点就不下载
+    void initUpdater()
 
     app.on('activate', () => {
       if (!getMainWindow()) createMainWindow()

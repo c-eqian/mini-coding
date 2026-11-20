@@ -15,6 +15,7 @@ import { registerSessionIpc } from './session'
 import { registerSkillIpc } from './skill'
 import { registerSnapshotIpc } from './snapshot'
 import { registerThemeIpc } from './theme'
+import { registerUpdateIpc } from './update'
 import { registerUsageIpc } from './usage'
 import { registerWindowIpc } from './window'
 import { registerWorkspaceIpc } from './workspace'
@@ -41,4 +42,5 @@ export function registerIpcHandlers(): void {
   registerAppIpc()
   registerWorkspaceIpc()
   registerSnapshotIpc()
+  registerUpdateIpc()
 }

@@ -16,6 +16,7 @@ import type {
   AttachmentSaveResult,
   McpSettings,
   McpServerStatus,
+  UpdateState,
   CompactionRunInput,
   CompactionSettings,
   CompactionState,
@@ -101,6 +102,7 @@ export const IpcChannels = {
   windowMaximizedChanged: 'window:maximized-changed',
   agentEvent: 'agent:event',
   permissionRequest: 'permission:request',
+  updateState: 'update:state',
 
   // Agent
   agentRun: 'agent:run',
@@ -158,6 +160,12 @@ export const IpcChannels = {
   mcpGet: 'mcp:get',
   mcpSave: 'mcp:save',
   mcpReload: 'mcp:reload',
+
+  // 更新
+  updateGet: 'update:get',
+  updateCheck: 'update:check',
+  updateDownload: 'update:download',
+  updateInstall: 'update:install',
 
   // 记忆
   memoryGet: 'memory:get',
@@ -274,6 +282,10 @@ export interface IpcInvokeContract {
   [IpcChannels.mcpGet]: { req: undefined; res: McpSettings }
   [IpcChannels.mcpSave]: { req: McpSettings; res: McpServerStatus[] }
   [IpcChannels.mcpReload]: { req: undefined; res: McpServerStatus[] }
+  [IpcChannels.updateGet]: { req: undefined; res: UpdateState }
+  [IpcChannels.updateCheck]: { req: undefined; res: UpdateState }
+  [IpcChannels.updateDownload]: { req: undefined; res: UpdateState }
+  [IpcChannels.updateInstall]: { req: undefined; res: UpdateState }
 
   [IpcChannels.memoryGet]: { req: MemoryInput; res: MemoryView }
   [IpcChannels.memorySave]: { req: MemorySaveInput; res: MemoryView }
@@ -358,6 +370,7 @@ export interface IpcEventContract {
   [IpcChannels.windowMaximizedChanged]: boolean
   [IpcChannels.agentEvent]: AgentStreamEvent
   [IpcChannels.permissionRequest]: PermissionRequest
+  [IpcChannels.updateState]: UpdateState
   // 迷你输入框提交的内容转发给主窗口，由它按当前会话发起生成
   [IpcChannels.quickSubmit]: { prompt: string }
 }

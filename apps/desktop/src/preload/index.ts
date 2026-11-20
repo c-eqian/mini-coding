@@ -10,6 +10,7 @@ import {
   type CompactionSettings,
   type EditPreviewSetting,
   type McpSettings,
+  type UpdateState,
   type WebToolsSetting,
   type GitDiffInput,
   type GitSyncAction,
@@ -152,6 +153,16 @@ const api = {
     get: () => invoke(IpcChannels.mcpGet, undefined),
     save: (input: McpSettings) => invoke(IpcChannels.mcpSave, input),
     reload: () => invoke(IpcChannels.mcpReload, undefined)
+  },
+
+  update: {
+    /** 取当前状态，同时让主进程记住这个窗口，后续变化直接推过来 */
+    get: () => invoke(IpcChannels.updateGet, undefined),
+    check: () => invoke(IpcChannels.updateCheck, undefined),
+    download: () => invoke(IpcChannels.updateDownload, undefined),
+    install: () => invoke(IpcChannels.updateInstall, undefined),
+    onState: (listener: (state: UpdateState) => void): (() => void) =>
+      subscribe(IpcChannels.updateState, listener)
   },
 
   clipboard: {

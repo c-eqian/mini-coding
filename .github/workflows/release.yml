@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        run: pnpm typecheck
+
+      - name: 代码检查
+        run: pnpm lint
+
+      # better-sqlite3 是按 Electron 的 ABI 准备的，和本地一致
+      - name: 准备原生模块
+        run: pnpm setup:native
+
+      # --publish never：这里只出产物，上传交给后面的步骤，
+      # 免得 electron-builder 直接往 electron-builder.yml 里的地址推。
+      - name: 打包
+        run: pnpm --filter @mini-coding/desktop dist -- --publish never
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-coding-windows
+          path: |
+            apps/desktop/dist-app/*.exe
+            apps/desktop/dist-app/latest.yml
+
+      # 打 tag 时把安装包与 latest.yml 一起挂到 Release：
+      # latest.yml 就是更新源要的索引文件，和安装包放在一起即可。
+      - name: 发布到 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apps/desktop/dist-app/*.exe
+            apps/desktop/dist-app/latest.yml
