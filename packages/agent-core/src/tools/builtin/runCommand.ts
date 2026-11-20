@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { z } from 'zod'
+import { commandGrantScope } from '../grant'
 import { defineTool } from '../types'
 
 const DEFAULT_TIMEOUT_MS = 120_000
@@ -24,6 +25,7 @@ export const runCommandTool = defineTool({
     timeout_ms: z.number().int().positive().optional().describe('超时毫秒数，默认 120000')
   }),
   summarize: (args) => `执行命令「${args.command}」`,
+  grantScope: (args) => commandGrantScope(args.command),
   execute(args, context) {
     const cwd = args.cwd ?? context.workspaceRoot ?? process.cwd()
     const timeoutMs = args.timeout_ms ?? DEFAULT_TIMEOUT_MS

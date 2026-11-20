@@ -6,6 +6,8 @@ import { readFileTool } from './readFile'
 import { runCommandTool } from './runCommand'
 import { writeFileTool } from './writeFile'
 
+export { applyTextEdit } from './editFile'
+
 /** 一期内置工具集合 */
 export const BUILTIN_TOOLS: ToolDefinition[] = [
   readFileTool,

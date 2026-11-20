@@ -8,6 +8,7 @@ import {
   type CreateProjectInput,
   type CreateSessionInput,
   type CompactionSettings,
+  type EditPreviewSetting,
   type GitDiffInput,
   type GitSyncAction,
   type IpcEventChannel,
@@ -31,8 +32,10 @@ import {
   type SetSkillEnabledInput,
   type SkillIdInput,
   type SkillListInput,
+  type SnapshotRollbackInput,
   type TestModelConfigInput,
-  type UsageExportInput
+  type UsageExportInput,
+  type WorkspaceSearchInput
 } from '@mini-coding/shared'
 
 /** 调用主进程的请求 / 响应通道 */
@@ -116,6 +119,21 @@ const api = {
     preview: (input: PreviewFileInput) => invoke(IpcChannels.filePreview, input),
     /** 选一个本地文件，只回传路径；取消时返回 null */
     pick: () => invoke(IpcChannels.filePick, undefined)
+  },
+
+  workspace: {
+    searchFiles: (input: WorkspaceSearchInput) =>
+      invoke(IpcChannels.workspaceSearchFiles, input)
+  },
+
+  snapshot: {
+    list: (sessionId: string) => invoke(IpcChannels.snapshotList, { sessionId }),
+    rollback: (input: SnapshotRollbackInput) => invoke(IpcChannels.snapshotRollback, input)
+  },
+
+  editPreview: {
+    get: () => invoke(IpcChannels.editPreviewGet, undefined),
+    save: (input: EditPreviewSetting) => invoke(IpcChannels.editPreviewSave, input)
   },
 
   clipboard: {

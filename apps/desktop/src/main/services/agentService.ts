@@ -3,6 +3,8 @@ import {
   BUILTIN_TOOLS,
   createToolRegistry,
   estimateTokens,
+  loadIgnoreMatcher,
+  resolveToolPath,
   runAgent,
   type ToolContext
 } from '@mini-coding/agent-core'
@@ -17,12 +19,18 @@ import { findModelConfig } from '../storage/modelConfigRepository'
 import { findProject } from '../storage/projectRepository'
 import { findSession } from '../storage/sessionRepository'
 import { prepareRunContext } from './contextService'
+import { getEditPreviewSetting, planEditPreview } from './editPreviewService'
+import { beginCheckpoint, captureFile, finishCheckpoint, noteOpaque } from './snapshotService'
+import { invalidateWorkspaceIndex } from './workspaceService'
 import { captureMemoryFromTurn } from './memoryService'
 import { cancelPermissionsForRun, createPermissionGate } from './permissionService'
 import { getPluginToolDefinitions } from './pluginRuntime'
 
 /** 文本与思考增量的合并间隔，避免逐字触发高频 IPC 事件 */
 const FLUSH_INTERVAL_MS = 40
+
+/** 可能新增或改动文件的工具，它们的调用会让工作区文件索引过期 */
+const WRITES_FILES = new Set(['write_file', 'edit_file', 'run_command'])
 
 export interface AgentRunHandlers {
   onStream: (event: AgentStreamEvent) => void
@@ -86,12 +94,15 @@ async function executeRun(
     return
   }
 
-  // 新输入落库；重试时不重复写入同一条用户消息
-  if (input.prompt) {
-    appendMessage({ sessionId: session.id, role: 'user', content: input.prompt })
-  }
+  // 新输入落库；重试时不重复写入同一条用户消息，检查点仍挂在被重试的那条上
+  const userMessage = input.prompt
+    ? appendMessage({ sessionId: session.id, role: 'user', content: input.prompt })
+    : ([...listMessages(session.id)].reverse().find((item) => item.role === 'user') ?? null)
 
   const project = session.projectId ? findProject(session.projectId) : null
+
+  // 这一轮的磁盘检查点：工具动手前把将被改写的文件留一份底
+  const checkpoint = beginCheckpoint(session.id, userMessage?.id ?? null, project?.path ?? null)
 
   // 工具 schema 每轮都会发给模型，先建出来：压缩阈值与上下文用量都要把它算进去
   const tools = createToolRegistry([...BUILTIN_TOOLS, ...getPluginToolDefinitions()])
@@ -119,13 +130,70 @@ async function executeRun(
   const toolContext: ToolContext = {
     workspaceRoot: project?.path ?? null,
     signal: controller.signal,
-    requestPermission: (prompt) =>
-      gate.request({
-        sessionId: session.id,
-        call: prompt.call,
-        risk: prompt.risk,
-        summary: prompt.summary
-      })
+    // 按项目根读一次 .gitignore，工具侧据此跳过被忽略的内容
+    ignore: await loadIgnoreMatcher(project?.path ?? null),
+    beforeTool: async (call, risk) => {
+      if (risk === 'read') return
+
+      // 能定位到单个文件的写操作才留底；命令类无法预知会改什么，如实记下来
+      let args: unknown = {}
+      let target: string | null = null
+      try {
+        args = call.arguments.trim() ? JSON.parse(call.arguments) : {}
+        const candidate = (args as { path?: unknown }).path
+        if (typeof candidate === 'string' && candidate) {
+          target = resolveToolPath(candidate, project?.path ?? null)
+        }
+      } catch {
+        // 参数不是合法 JSON，交给工具自己报错
+      }
+
+      if (target) {
+        await captureFile(checkpoint, target)
+        return
+      }
+
+      const definition = tools.get(call.name)
+      noteOpaque(checkpoint, `无法自动还原：${definition?.summarize(args) ?? call.name}`)
+    },
+    requestPermission: async (prompt) => {
+      let args: unknown = {}
+      try {
+        args = prompt.call.arguments.trim() ? JSON.parse(prompt.call.arguments) : {}
+      } catch {
+        // 参数不是合法 JSON，交给工具自己报错
+      }
+
+      const definition = tools.get(prompt.call.name)
+
+      // 打开「编辑前预览」时先算出 diff，由用户在确认框里逐块决定
+      const preview = getEditPreviewSetting().enabled
+        ? await planEditPreview(prompt.call, project?.path ?? null)
+        : null
+
+      if (preview) {
+        const { absolutePath, applyPartial } = preview
+        // 部分接受同样是磁盘改动，先留底，回退才有依据
+        preview.applyPartial = async (accepted) => {
+          await captureFile(checkpoint, absolutePath)
+          return applyPartial(accepted)
+        }
+      }
+
+      return gate.request(
+        {
+          sessionId: session.id,
+          call: prompt.call,
+          risk: prompt.risk,
+          summary: prompt.summary
+        },
+        {
+          preview,
+          // 范围由工具自己声明；声明不了就只提供「整个工具允许」
+          grant: definition?.grantScope?.(args, project?.path ?? null) ?? null
+        }
+      )
+    }
   }
 
   const batcher = createDeltaBatcher(runId, session.id, emit)
@@ -156,6 +224,8 @@ async function executeRun(
         break
 
       case 'tool_call':
+        // 可能改动磁盘的工具会让文件索引过期，交给下一次 @ 查询惰性重建
+        if (WRITES_FILES.has(event.call.name)) invalidateWorkspaceIndex(project?.path ?? null)
         emit({ runId, sessionId: session.id, type: 'tool_call', call: event.call })
         break
 
@@ -208,6 +278,9 @@ async function executeRun(
   }
 
   batcher.flush()
+
+  // 无论这一轮是正常结束、报错还是被中断，检查点都要落盘
+  await finishCheckpoint(checkpoint)
 
   if (controller.signal.aborted) {
     // 中断时保留已经生成的内容，避免用户白等

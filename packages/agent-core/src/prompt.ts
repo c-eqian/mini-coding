@@ -4,6 +4,14 @@ export interface SystemPromptSkill {
   instructions: string
 }
 
+/** 本轮 @ 引用的文件；正文由宿主读好后传入 */
+export interface SystemPromptFile {
+  /** 相对项目根的路径 */
+  path: string
+  /** 带行号的正文 */
+  content: string
+}
+
 export interface SystemPromptContext {
   /** 当前项目名称 */
   projectName?: string
@@ -15,6 +23,8 @@ export interface SystemPromptContext {
   summary?: string | null
   /** 项目记忆里沉淀下来的条目 */
   memory?: string[]
+  /** 本轮 @ 引用的文件正文 */
+  files?: SystemPromptFile[]
 }
 
 const BASE_PROMPT = [
@@ -24,7 +34,7 @@ const BASE_PROMPT = [
 ].join('\n')
 
 /** 系统提示的分块标识，用于统计各部分占用 */
-export type SystemPromptPartId = 'base' | 'project' | 'summary' | 'memory' | 'skills'
+export type SystemPromptPartId = 'base' | 'project' | 'summary' | 'memory' | 'skills' | 'files'
 
 export interface SystemPromptPart {
   id: SystemPromptPartId
@@ -34,8 +44,8 @@ export interface SystemPromptPart {
 
 /**
  * 按块构造系统提示。
- * 拆块是为了让上下文用量能给出分项；拼接顺序上先交代背景（摘要、记忆）再交代本轮要求（技能），
- * 模型更不容易混淆优先级。
+ * 拆块是为了让上下文用量能给出分项；拼接顺序上先交代背景（摘要、记忆）再交代本轮要求（技能、引用文件），
+ * 模型更不容易混淆优先级，而每轮都会变的引用文件排在最后，尽量不动前面的缓存前缀。
  */
 export function buildSystemPromptParts(context: SystemPromptContext = {}): SystemPromptPart[] {
   const parts: SystemPromptPart[] = [{ id: 'base', text: BASE_PROMPT }]
@@ -76,6 +86,19 @@ export function buildSystemPromptParts(context: SystemPromptContext = {}): Syste
     }
 
     parts.push({ id: 'skills', text: `\n${lines.join('\n')}` })
+  }
+
+  // 引用的文件摆在最后：它每轮都可能变，放前面会把稳定的缓存前缀顶掉
+  if (context.files && context.files.length > 0) {
+    const lines = ['# 本轮引用的文件', '用户在本轮消息里 @ 了下列文件，正文如下（带行号）：']
+
+    for (const file of context.files) {
+      lines.push('')
+      lines.push(`## ${file.path}`)
+      lines.push(file.content)
+    }
+
+    parts.push({ id: 'files', text: `\n${lines.join('\n')}` })
   }
 
   return parts

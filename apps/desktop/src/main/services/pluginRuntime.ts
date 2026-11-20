@@ -203,7 +203,7 @@ async function handleCommandRequest(message: Record<string, unknown>): Promise<v
         workspaceRoot,
         signal: new AbortController().signal,
         // 插件工具已经由工具层按 kind 请求过确认，这里不再拦一次
-        requestPermission: async () => true
+        requestPermission: async () => ({ allowed: true })
       }
     )
 

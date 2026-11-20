@@ -50,24 +50,31 @@ async function executeCall(call: ToolCall, options: AgentRunOptions): Promise<To
   if (!context) return failed('缺少工具执行上下文')
 
   if (definition.risk !== 'read') {
-    const allowed = await context.requestPermission({
+    const outcome = await context.requestPermission({
       call,
       risk: definition.risk,
       summary: definition.summarize(parsed.data)
     })
 
-    if (!allowed || options.signal.aborted) {
+    if (!outcome.allowed || options.signal.aborted) {
       return {
         callId: call.id,
         name: call.name,
         status: 'denied',
-        output: '用户拒绝执行该工具，请换一种方式或先询问用户。',
+        output: outcome.note ?? '用户拒绝执行该工具，请换一种方式或先询问用户。',
         durationMs: Date.now() - startedAt
       }
     }
   }
 
   try {
+    // 留底必须发生在工具动手之前；失败不能拦住这一轮
+    try {
+      await context.beforeTool?.(call, definition.risk)
+    } catch {
+      // 宿主自己会记录留底失败
+    }
+
     const output = await definition.execute(parsed.data, context)
     return {
       callId: call.id,

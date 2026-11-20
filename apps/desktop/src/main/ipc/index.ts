@@ -13,9 +13,11 @@ import { registerProjectIpc } from './project'
 import { registerQuickIpc } from './quick'
 import { registerSessionIpc } from './session'
 import { registerSkillIpc } from './skill'
+import { registerSnapshotIpc } from './snapshot'
 import { registerThemeIpc } from './theme'
 import { registerUsageIpc } from './usage'
 import { registerWindowIpc } from './window'
+import { registerWorkspaceIpc } from './workspace'
 
 /** 统一注册全部 IPC 处理器，应用启动时调用一次 */
 export function registerIpcHandlers(): void {
@@ -37,4 +39,6 @@ export function registerIpcHandlers(): void {
   registerUsageIpc()
   registerQuickIpc()
   registerAppIpc()
+  registerWorkspaceIpc()
+  registerSnapshotIpc()
 }

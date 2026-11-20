@@ -1,9 +1,7 @@
-import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
+import { DEFAULT_READ_LIMIT, readTextWindow } from '../../fileWindow'
 import { resolveToolPath } from '../paths'
 import { defineTool } from '../types'
-
-const DEFAULT_LIMIT = 2000
 
 export const readFileTool = defineTool({
   name: 'read_file',
@@ -17,16 +15,10 @@ export const readFileTool = defineTool({
   summarize: (args) => `读取文件 ${args.path}`,
   async execute(args, context) {
     const target = resolveToolPath(args.path, context.workspaceRoot)
-    const raw = await readFile(target, 'utf8')
-    const lines = raw.split(/\r?\n/)
+    const window = await readTextWindow(target, args.offset ?? 1, args.limit ?? DEFAULT_READ_LIMIT)
 
-    const offset = (args.offset ?? 1) - 1
-    const limit = args.limit ?? DEFAULT_LIMIT
-    const slice = lines.slice(offset, offset + limit)
-
-    const body = slice.map((line, index) => `${offset + index + 1}: ${line}`).join('\n')
-    const hasMore = offset + slice.length < lines.length
-
-    return hasMore ? `${body}\n…（内容被截断，文件共 ${lines.length} 行）` : body
+    return window.truncated
+      ? `${window.text}\n…（内容被截断，文件共 ${window.totalLines} 行）`
+      : window.text
   }
 })

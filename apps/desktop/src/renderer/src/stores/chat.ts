@@ -4,7 +4,8 @@ import type {
   Message,
   PermissionDecision,
   PermissionRequest,
-  Session
+  Session,
+  SnapshotView
 } from '@mini-coding/shared'
 import { useContextStore, refreshContextUsage } from '@renderer/stores/context'
 
@@ -51,10 +52,16 @@ interface ChatState {
   permission: PermissionRequest | null
   /** 与错误无关的轻提示，例如跑满了工具调用步数 */
   notice: string | null
+  /** 当前会话的磁盘检查点，界面据此在消息上挂回退入口 */
+  checkpoints: SnapshotView[]
   loading: boolean
   init: () => Promise<void>
   /** 切换到指定会话；传 null 表示当前没有会话 */
   openSession: (session: Session | null) => Promise<void>
+  /** 重新拉一次当前会话的磁盘检查点 */
+  loadCheckpoints: () => Promise<void>
+  /** 回退某个回合的磁盘改动 */
+  rollbackCheckpoint: (turnId: string) => Promise<void>
   setSessionTitle: (title: string) => void
   /** 切换当前模型，若已有会话则一并记住 */
   setModel: (modelConfigId: string, model: string) => Promise<void>
@@ -62,7 +69,11 @@ interface ChatState {
   /** 复用历史里最后一条用户消息重新生成 */
   retry: () => Promise<void>
   stop: () => Promise<void>
-  respondPermission: (decision: PermissionDecision) => Promise<void>
+  /** 回传确认结果；逐块接受时带上选中的块，授权时带上放开的范围 */
+  respondPermission: (
+    decision: PermissionDecision,
+    options?: { acceptedHunks?: number[]; scopeKey?: string }
+  ) => Promise<void>
   /** 从某条消息回退，之后的内容隐藏 */
   rewind: (messageId: string) => Promise<void>
   /** 取消回退，恢复被隐藏的内容 */
@@ -137,6 +148,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   toolProgress: {},
   permission: null,
   notice: null,
+  checkpoints: [],
   loading: false,
 
   async init() {
@@ -174,7 +186,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messages: [],
         draft: null,
         permission: null,
-        toolProgress: {}
+        toolProgress: {},
+        checkpoints: []
       })
       useContextStore.getState().clear()
       return
@@ -194,9 +207,33 @@ export const useChatStore = create<ChatState>((set, get) => ({
         toolProgress: {}
       })
       refreshContextUsage(session.id)
+      await get().loadCheckpoints()
     } finally {
       set({ loading: false })
     }
+  },
+
+  async loadCheckpoints() {
+    const sessionId = get().sessionId
+    if (!sessionId) {
+      set({ checkpoints: [] })
+      return
+    }
+
+    try {
+      set({ checkpoints: await window.api.snapshot.list(sessionId) })
+    } catch {
+      // 读不到检查点不该影响对话
+    }
+  },
+
+  async rollbackCheckpoint(turnId) {
+    const sessionId = get().sessionId
+    if (!sessionId) return
+
+    const result = await window.api.snapshot.rollback({ sessionId, turnId })
+    set({ notice: result.message })
+    await get().loadCheckpoints()
   },
 
   setSessionTitle(title) {
@@ -261,12 +298,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
     await window.api.agent.abort(draft.runId)
   },
 
-  async respondPermission(decision) {
+  async respondPermission(decision, options) {
     const request = get().permission
     if (!request) return
 
     set({ permission: null })
-    await window.api.permission.respond({ requestId: request.requestId, decision })
+    await window.api.permission.respond({
+      requestId: request.requestId,
+      decision,
+      ...options
+    })
   },
 
   async rewind(messageId) {
@@ -352,6 +393,8 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       // 运行结束后以落库的状态为准
       useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
       refreshContextUsage(event.sessionId)
+      // 这一轮的检查点是在主进程收尾时写下的，这时才拿得到
+      void useChatStore.getState().loadCheckpoints()
       break
     }
 

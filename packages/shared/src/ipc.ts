@@ -10,6 +10,7 @@ import type {
   CreateProjectInput,
   CreateSessionInput,
   CompactionResult,
+  EditPreviewSetting,
   CompactionRunInput,
   CompactionSettings,
   CompactionState,
@@ -64,13 +65,19 @@ import type {
   SkillImportResult,
   SkillListInput,
   SkillView,
+  SnapshotListInput,
+  SnapshotRollbackInput,
+  SnapshotRollbackResult,
+  SnapshotView,
   TestModelConfigInput,
   TestResult,
   ThemeImportResult,
   ThemeView,
   UsageExportInput,
   UsageExportResult,
-  UsageSummary
+  UsageSummary,
+  WorkspaceFile,
+  WorkspaceSearchInput
 } from './domain'
 
 /**
@@ -123,6 +130,17 @@ export const IpcChannels = {
 
   // 上下文用量
   contextUsage: 'context:usage',
+
+  // 工作区文件索引
+  workspaceSearchFiles: 'workspace:search-files',
+
+  // 磁盘检查点
+  snapshotList: 'snapshot:list',
+  snapshotRollback: 'snapshot:rollback',
+
+  // 编辑前预览
+  editPreviewGet: 'edit-preview:get',
+  editPreviewSave: 'edit-preview:save',
 
   // 记忆
   memoryGet: 'memory:get',
@@ -228,6 +246,11 @@ export interface IpcInvokeContract {
   [IpcChannels.compactionRun]: { req: CompactionRunInput; res: CompactionResult }
 
   [IpcChannels.contextUsage]: { req: ContextUsageInput; res: ContextUsage }
+  [IpcChannels.workspaceSearchFiles]: { req: WorkspaceSearchInput; res: WorkspaceFile[] }
+  [IpcChannels.snapshotList]: { req: SnapshotListInput; res: SnapshotView[] }
+  [IpcChannels.snapshotRollback]: { req: SnapshotRollbackInput; res: SnapshotRollbackResult }
+  [IpcChannels.editPreviewGet]: { req: undefined; res: EditPreviewSetting }
+  [IpcChannels.editPreviewSave]: { req: EditPreviewSetting; res: EditPreviewSetting }
 
   [IpcChannels.memoryGet]: { req: MemoryInput; res: MemoryView }
   [IpcChannels.memorySave]: { req: MemorySaveInput; res: MemoryView }

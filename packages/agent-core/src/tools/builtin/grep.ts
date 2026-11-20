@@ -23,6 +23,10 @@ export const grepTool = defineTool({
     pattern: z.string().describe('JavaScript 正则表达式'),
     path: z.string().optional().describe('搜索起点，默认工作目录根'),
     glob: z.string().optional().describe('按文件名过滤，例如 *.ts'),
+    include_ignored: z
+      .boolean()
+      .optional()
+      .describe('是否连 .gitignore 忽略的文件一起搜索，默认不搜'),
     max_results: z.number().int().positive().optional().describe('最多返回多少条匹配，默认 100')
   }),
   summarize: (args) => `搜索 ${args.pattern}`,
@@ -37,18 +41,22 @@ export const grepTool = defineTool({
     const root = resolveToolPath(args.path ?? '.', context.workspaceRoot)
     const nameFilter = args.glob ? globToRegExp(args.glob) : null
     const maxResults = args.max_results ?? DEFAULT_MAX_RESULTS
+    // 默认跳过 .gitignore 里的东西，模型也可以显式要求一起搜
+    const ignore = args.include_ignored ? null : (context.ignore ?? null)
 
     const matches: string[] = []
     // 被跳过的文件也要说清楚，否则「搜不到」和「没搜」看起来一样
     const skipped = { large: 0, binary: 0, unreadable: 0 }
 
-    for await (const file of walkFiles(
-      root,
-      context.signal,
-      () => {
+    for await (const file of walkFiles(root, {
+      signal: context.signal,
+      ignore,
+      // 模型明确要求连忽略内容一起搜时，固定目录表也要让路，否则 .gitignore 常写的 dist/ 永远搜不到
+      skipFixedDirectories: !args.include_ignored,
+      onUnreadable: () => {
         skipped.unreadable += 1
       }
-    )) {
+    })) {
       if (matches.length >= maxResults) break
       if (nameFilter && !nameFilter.test(basename(file))) continue
 
@@ -86,7 +94,11 @@ export const grepTool = defineTool({
         ? `\n（另有 ${skippedTotal} 个未参与搜索：过大 ${skipped.large}、二进制 ${skipped.binary}、不可读 ${skipped.unreadable}）`
         : ''
 
-    if (matches.length === 0) return `没有找到匹配内容${note}`
+    if (matches.length === 0) {
+      // 一条都没搜到时，要说清是「被 .gitignore 挡了」而不是「文件里没有」
+      const ignoreNote = ignore ? '（已按 .gitignore 跳过被忽略的文件，可用 include_ignored 一并搜索）' : ''
+      return `没有找到匹配内容${ignoreNote}${note}`
+    }
 
     const suffix = reachedLimit ? `\n…（已达上限 ${maxResults} 条，可能还有更多）` : ''
     return matches.join('\n') + suffix + note

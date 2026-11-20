@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
+import type { WorkspaceFile } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
 import { useLayoutStore } from '@renderer/stores/layout'
 import { usePluginStore } from '@renderer/stores/plugin'
+import { useProjectStore } from '@renderer/stores/project'
 import { useSkillStore } from '@renderer/stores/skill'
 import {
   filterEntries,
@@ -12,6 +14,7 @@ import {
   runSlashCommand,
   type SlashEntry
 } from './commands'
+import { FileMenu } from './FileMenu'
 import { SlashMenu } from './SlashMenu'
 
 interface ComposerProps {
@@ -24,6 +27,8 @@ interface ComposerProps {
 }
 
 const NOTICE_DURATION_MS = 3200
+/** 文件搜索的防抖：连打时只在停顿后查一次索引 */
+const FILE_SEARCH_DEBOUNCE_MS = 80
 
 /** 输入区：Enter 发送，Shift + Enter 换行；以 / 开头时打开命令与技能面板 */
 export function Composer({ disabled, streaming, placeholder, onSend, onStop }: ComposerProps) {
@@ -63,12 +68,59 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
   const pluginCommands = useMemo(() => pluginCommandEntries(plugins), [plugins])
 
-  // 只在输入命令名的阶段展开面板，敲了空格就交给正常输入
-  const menuOpen = value.startsWith('/') && !/\s/.test(value) && !dismissed
-  const entries = useMemo(
-    () => (menuOpen ? filterEntries(value.slice(1), usableSkills, pluginCommands) : []),
-    [menuOpen, value, usableSkills, pluginCommands]
+  const projectPath = useProjectStore(
+    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
   )
+
+  // 只在输入命令名的阶段展开面板，敲了空格就交给正常输入
+  const slashOpen = value.startsWith('/') && !/\s/.test(value) && !dismissed
+  const entries = useMemo(
+    () => (slashOpen ? filterEntries(value.slice(1), usableSkills, pluginCommands) : []),
+    [slashOpen, value, usableSkills, pluginCommands]
+  )
+
+  /** 输入框末尾的 @ 引用；query 是 @ 之后到末尾的内容 */
+  const fileToken = useMemo(() => {
+    const match = /(^|\s)@([^\s@]*)$/.exec(value)
+    if (!match) return null
+    return { query: match[2], start: match.index + match[1].length }
+  }, [value])
+  const fileQuery = fileToken?.query ?? ''
+  const fileOpen = !slashOpen && fileToken !== null && !dismissed
+
+  const [files, setFiles] = useState<WorkspaceFile[]>([])
+  const [filesLoading, setFilesLoading] = useState(false)
+
+  useEffect(() => {
+    if (!fileOpen || !projectPath) {
+      setFiles([])
+      setFilesLoading(false)
+      return
+    }
+
+    let cancelled = false
+    setFilesLoading(true)
+
+    const timer = setTimeout(() => {
+      void window.api.workspace
+        .searchFiles({ projectPath, query: fileQuery, limit: 20 })
+        .then((list) => {
+          if (!cancelled) setFiles(list)
+        })
+        .catch(() => {
+          // 索引读不到时当作没有匹配，不打断输入
+          if (!cancelled) setFiles([])
+        })
+        .finally(() => {
+          if (!cancelled) setFilesLoading(false)
+        })
+    }, FILE_SEARCH_DEBOUNCE_MS)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [fileOpen, projectPath, fileQuery])
 
   useEffect(() => {
     setActiveIndex(0)
@@ -248,40 +300,64 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     void submitSlash(`/${entry.command.name}`)
   }
 
+  /** 两个面板共用的按键处理；返回是否接管了这次按键 */
+  function handleMenuKey(
+    event: KeyboardEvent<HTMLTextAreaElement>,
+    count: number,
+    pick: (index: number) => void
+  ): boolean {
+    if (count === 0) return false
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActiveIndex((index) => (index + 1) % count)
+      return true
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActiveIndex((index) => (index - 1 + count) % count)
+      return true
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      pick(activeIndex)
+      return true
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      pick(activeIndex)
+      return true
+    }
+
+    return false
+  }
+
+  /** 选中文件：把 @ 后面的内容换成相对路径，末尾补一个空格方便接着写 */
+  function pickFile(file: WorkspaceFile): void {
+    if (!fileToken) return
+
+    setValue(`${valueRef.current.slice(0, fileToken.start)}@${file.path} `)
+    setDismissed(true)
+    areaRef.current?.focus()
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (event.nativeEvent.isComposing) return
 
-    if (menuOpen && entries.length > 0) {
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        setActiveIndex((index) => (index + 1) % entries.length)
-        return
-      }
-      if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        setActiveIndex((index) => (index - 1 + entries.length) % entries.length)
-        return
-      }
-      if (event.key === 'Tab') {
-        event.preventDefault()
-        pickEntry(entries[activeIndex])
-        return
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setDismissed(true)
-        return
-      }
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault()
-        pickEntry(entries[activeIndex])
-        return
-      }
+    // Esc 先处理：即使一条都没匹配，也要能关掉面板
+    if ((fileOpen || slashOpen) && event.key === 'Escape') {
+      event.preventDefault()
+      setDismissed(true)
+      return
     }
+
+    // 两个面板不会同时打开；谁打开谁接管按键
+    if (fileOpen && handleMenuKey(event, files.length, (index) => pickFile(files[index]))) return
+    if (slashOpen && handleMenuKey(event, entries.length, (index) => pickEntry(entries[index]))) return
 
     // 历史召回：已经在浏览历史时随时接管；否则只在光标位于首行时接管 ↑，
     // 免得抢走多行编辑里正常的上下移动
-    if (!menuOpen && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    if (!slashOpen && !fileOpen && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       const atStart = event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0
       const browsing = historyRef.current !== null
       const takeOver =
@@ -308,7 +384,19 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
           </p>
         )}
 
-        {menuOpen && (
+        {fileOpen && (
+          <FileMenu
+            files={files}
+            activeIndex={activeIndex}
+            emptyHint={
+              !projectPath ? '先在左侧添加并选择一个项目' : filesLoading ? '正在读取文件…' : '没有匹配的文件'
+            }
+            onPick={pickFile}
+            onHover={setActiveIndex}
+          />
+        )}
+
+        {slashOpen && (
           <SlashMenu
             entries={entries}
             activeIndex={activeIndex}
@@ -365,10 +453,27 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
               onClick={() => setValue('/')}
               className={cn(
                 'grid h-7 w-7 place-items-center rounded-md font-mono text-sm transition-colors',
-                menuOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
+                slashOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
               )}
             >
               /
+            </button>
+
+            <button
+              type="button"
+              aria-label="文件引用"
+              title="输入 @ 引用工作区文件"
+              onClick={() => {
+                setDismissed(false)
+                setValue((current) => `${current}@`)
+                areaRef.current?.focus()
+              }}
+              className={cn(
+                'grid h-7 w-7 place-items-center rounded-md font-mono text-sm transition-colors',
+                fileOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
+              )}
+            >
+              @
             </button>
 
             <div className="flex items-center gap-1">

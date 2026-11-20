@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { messageSchema, toolCallSchema, toolStatusSchema } from './message'
+import { editPreviewSchema } from './diff'
 
 /** 发起一次生成 */
 export const agentRunInputSchema = z.object({
@@ -39,6 +40,16 @@ export const toolResultSchema = z.object({
 
 export type ToolResult = z.infer<typeof toolResultSchema>
 
+/** 这次调用可以放开的范围；没有时只能按工具名整体放开 */
+export const grantScopeSchema = z.object({
+  /** 存放用的键，例如 dir:src */
+  key: z.string(),
+  /** 按钮上的一句话，例如「写 src/」 */
+  label: z.string()
+})
+
+export type GrantScope = z.infer<typeof grantScopeSchema>
+
 /** 需要用户确认的工具调用 */
 export const permissionRequestSchema = z.object({
   requestId: z.string(),
@@ -47,18 +58,26 @@ export const permissionRequestSchema = z.object({
   call: toolCallSchema,
   risk: toolRiskSchema,
   /** 给用户看的一句话说明，例如要写入哪个文件 */
-  summary: z.string()
+  summary: z.string(),
+  /** 写操作在执行前给出的 diff 预览；关掉「编辑前预览」或改动过大时为空 */
+  preview: editPreviewSchema.nullable().optional(),
+  /** 本会话授权的候选范围；为空表示只能按工具名整体放开 */
+  grant: grantScopeSchema.nullable().optional()
 })
 
 export type PermissionRequest = z.infer<typeof permissionRequestSchema>
 
-export const permissionDecisionSchema = z.enum(['allow', 'allow-session', 'deny'])
+export const permissionDecisionSchema = z.enum(['allow', 'allow-session', 'allow-hunks', 'deny'])
 
 export type PermissionDecision = z.infer<typeof permissionDecisionSchema>
 
 export const permissionRespondInputSchema = z.object({
   requestId: z.string().min(1),
-  decision: permissionDecisionSchema
+  decision: permissionDecisionSchema,
+  /** decision 为 allow-hunks 时，用户接受的那几块 */
+  acceptedHunks: z.array(z.number().int().nonnegative()).optional(),
+  /** decision 为 allow-session 时，放开哪个范围；不给表示按整个工具放开 */
+  scopeKey: z.string().optional()
 })
 
 export type PermissionRespondInput = z.infer<typeof permissionRespondInputSchema>

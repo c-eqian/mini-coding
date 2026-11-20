@@ -1,0 +1,37 @@
+import { z } from 'zod'
+
+/** 工作区里的一个文件；path 是相对项目根的路径 */
+export const workspaceFileSchema = z.object({
+  path: z.string(),
+  /** 文件名，界面上突出显示 */
+  name: z.string(),
+  /** 所在目录，相对项目根；根目录下为空串 */
+  directory: z.string()
+})
+
+export type WorkspaceFile = z.infer<typeof workspaceFileSchema>
+
+export const workspaceSearchInputSchema = z.object({
+  projectPath: z.string().min(1),
+  /** 搜索词；为空表示列出前若干条 */
+  query: z.string(),
+  /** 最多返回多少条，默认 20 */
+  limit: z.number().int().positive().max(100).optional()
+})
+
+export type WorkspaceSearchInput = z.infer<typeof workspaceSearchInputSchema>
+
+/**
+ * 从一段输入里取出 `@` 引用的文件路径，去重并保持出现顺序。
+ * 输入框插入的引用与用户手敲的写法在这里统一识别，注入内容时也以它为准。
+ */
+export function extractFileRefs(text: string): string[] {
+  const refs: string[] = []
+
+  for (const match of text.matchAll(/(?:^|\s)@([^\s@]+)/g)) {
+    const path = match[1]
+    if (path && !refs.includes(path)) refs.push(path)
+  }
+
+  return refs
+}

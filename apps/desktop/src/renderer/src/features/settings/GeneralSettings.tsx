@@ -74,6 +74,18 @@ export function GeneralSettings() {
   const [recording, setRecording] = useState(false)
   const [acceleratorError, setAcceleratorError] = useState<string | null>(null)
 
+  /** 编辑前预览：打开后写文件会先给 diff，由用户逐块决定 */
+  const [editPreview, setEditPreview] = useState(false)
+
+  useEffect(() => {
+    void window.api.editPreview.get().then((setting) => setEditPreview(setting.enabled))
+  }, [])
+
+  async function updateEditPreview(enabled: boolean): Promise<void> {
+    const setting = await window.api.editPreview.save({ enabled })
+    setEditPreview(setting.enabled)
+  }
+
   useEffect(() => {
     // 带上当前选中的技能：技能正文会进系统提示，估算要算进去
     void load(sessionId, useSkillStore.getState().selected)
@@ -398,6 +410,36 @@ export function GeneralSettings() {
                 : (quick.error ?? '等待主进程注册')}
           </p>
         )}
+      </section>
+
+      <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm">编辑前预览</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+              写文件前先看 diff，可以只接受其中几处。
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={editPreview}
+            aria-label="编辑前预览"
+            onClick={() => void updateEditPreview(!editPreview)}
+            className={cn(
+              'relative mt-0.5 h-4 w-8 shrink-0 rounded-full transition-colors',
+              editPreview ? 'bg-primary' : 'bg-surface-hover'
+            )}
+          >
+            <span
+              className={cn(
+                'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
+                editPreview ? 'left-4' : 'left-0.5'
+              )}
+            />
+          </button>
+        </div>
       </section>
     </div>
   )

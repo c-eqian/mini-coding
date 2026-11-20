@@ -3,12 +3,14 @@ import {
   buildSystemPromptParts,
   estimateMessagesTokens,
   estimateTokens,
+  readReferencedFiles,
   splitForCompaction,
   type SystemPromptPartId
 } from '@mini-coding/agent-core'
 import { createProvider, type ChatMessage } from '@mini-coding/llm'
 import {
   compactionSettingsSchema,
+  extractFileRefs,
   resolveContextWindow,
   type CompactionResult,
   type CompactionSettings,
@@ -175,7 +177,13 @@ export function toChatMessages(history: Message[]): ChatMessage[] {
   return repairToolResults(messages)
 }
 
-/** 按当前摘要与技能组装上下文，并给出估算 token 与分项 */
+/** 最后一条用户消息里 @ 引用的文件；重试时复用同一条消息，自然拿到同样的引用 */
+function lastUserRefs(messages: Message[]): string[] {
+  const last = [...messages].reverse().find((message) => message.role === 'user')
+  return last ? extractFileRefs(last.content) : []
+}
+
+/** 按当前摘要、技能与引用文件组装上下文，并给出估算 token 与分项 */
 async function assemble(
   sessionId: string,
   skillIds: string[] = [],
@@ -189,20 +197,24 @@ async function assemble(
   const memory = await readMemoryEntries(project?.path ?? null)
   const compaction = activeCompaction(sessionId)
 
+  const history = messagesAfter(sessionId, compaction?.throughMessageId ?? null)
+  // 引用文件从最后一条用户消息里现取：与输入框插入路径用的是同一套识别
+  const referenced = await readReferencedFiles(lastUserRefs(history), project?.path ?? null)
+
   const parts = buildSystemPromptParts({
     projectName: project?.name,
     projectPath: project?.path,
     skills: skills.length > 0 ? skills : undefined,
     memory,
-    summary: compaction?.summary ?? null
+    summary: compaction?.summary ?? null,
+    files: referenced.length > 0 ? referenced : undefined
   })
-
   const tokensOf = (id: SystemPromptPartId): number => {
     const part = parts.find((item) => item.id === id)
     return part ? estimateTokens(part.text) : 0
   }
 
-  const chatMessages = toChatMessages(messagesAfter(sessionId, compaction?.throughMessageId ?? null))
+  const chatMessages = toChatMessages(history)
 
   const breakdown: ContextBreakdown = {
     base: tokensOf('base'),
@@ -210,6 +222,7 @@ async function assemble(
     summary: tokensOf('summary'),
     memory: tokensOf('memory'),
     skills: tokensOf('skills'),
+    files: tokensOf('files'),
     history: estimateMessagesTokens(chatMessages),
     tools: toolTokens
   }

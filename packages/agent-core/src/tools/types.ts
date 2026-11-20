@@ -1,5 +1,6 @@
 import type { z } from 'zod'
-import type { ToolCall, ToolRisk } from '@mini-coding/shared'
+import type { GrantScope, ToolCall, ToolRisk } from '@mini-coding/shared'
+import type { IgnoreMatcher } from './gitignore'
 
 /** 请求用户放行某次工具调用所需的信息 */
 export interface PermissionPrompt {
@@ -9,13 +10,27 @@ export interface PermissionPrompt {
   summary: string
 }
 
+/** 用户对一次确认的结果；note 会原样回给模型，用来解释「为什么没执行」 */
+export interface PermissionOutcome {
+  allowed: boolean
+  /** 不给时用默认的「用户拒绝」说明 */
+  note?: string
+}
+
 /** 工具执行时可用的上下文，由宿主（主进程）注入 */
 export interface ToolContext {
   /** 工作目录；为空时只接受绝对路径 */
   workspaceRoot: string | null
   signal: AbortSignal
-  /** 请求用户放行，返回是否允许执行 */
-  requestPermission: (prompt: PermissionPrompt) => Promise<boolean>
+  /** 项目 .gitignore 的规则，没有该文件时为 null */
+  ignore?: IgnoreMatcher | null
+  /**
+   * 工具真正执行前的钩子，宿主用它给将被改写的文件留快照。
+   * 抛错不会中断工具本身，失败由宿主自己记录。
+   */
+  beforeTool?: (call: ToolCall, risk: ToolRisk) => Promise<void>
+  /** 请求用户放行；返回是否执行，以及需要转达给模型的说明 */
+  requestPermission: (prompt: PermissionPrompt) => Promise<PermissionOutcome>
 }
 
 /** 擦除参数类型后的工具定义，供注册表与循环统一持有 */
@@ -27,6 +42,11 @@ export interface ToolDefinition {
   risk: ToolRisk
   /** 需要确认时展示给用户的一句话说明 */
   summarize: (args: unknown) => string
+  /**
+   * 这次调用能放开的范围；由各工具自己声明，因为只有它知道哪些参数算「同一个范围」。
+   * 返回 null 表示只能按工具名整体放开。
+   */
+  grantScope?: (args: unknown, workspaceRoot: string | null) => GrantScope | null
   /** 执行并返回给模型看的文本结果 */
   execute: (args: unknown, context: ToolContext) => Promise<string>
 }
@@ -42,6 +62,7 @@ export function defineTool<Shape extends z.ZodTypeAny>(definition: {
   parameters: Shape
   risk: ToolRisk
   summarize: (args: z.infer<Shape>) => string
+  grantScope?: (args: z.infer<Shape>, workspaceRoot: string | null) => GrantScope | null
   execute: (args: z.infer<Shape>, context: ToolContext) => Promise<string>
 }): ToolDefinition {
   // 入参在调用前已经按 parameters 校验过，这里的类型擦除是安全的

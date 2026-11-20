@@ -1,7 +1,10 @@
-import { AlertCircle, Eye, RotateCcw, Square, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { AlertCircle, Eye, History, RotateCcw, Square, Undo2 } from 'lucide-react'
 import type { Message, ToolStatus } from '@mini-coding/shared'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
 import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
+import { useChatStore } from '@renderer/stores/chat'
 import { usePreviewStore } from '@renderer/stores/preview'
 import { useProjectStore } from '@renderer/stores/project'
 import { collectArtifacts } from './artifacts'
@@ -24,14 +27,36 @@ interface MessageItemProps {
 /** 单条已落库的消息；tool 角色的消息会折叠进对应的工具卡片，不单独渲染 */
 export function MessageItem({ message, toolResults, toolProgress, onRewind }: MessageItemProps) {
   const openPreview = usePreviewStore((state) => state.open)
+  const checkpoints = useChatStore((state) => state.checkpoints)
+  const rollbackCheckpoint = useChatStore((state) => state.rollbackCheckpoint)
+  const [confirming, setConfirming] = useState(false)
+
   // 工具调用里的路径是相对工作目录的，预览时需要补全
   const workspaceRoot = useProjectStore(
     (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
   )
 
+  // 这条用户消息那一回合留下的磁盘检查点；重试过多次时取最新的一条
+  const checkpoint =
+    message.role === 'user'
+      ? (checkpoints.find((item) => item.messageId === message.id && !item.rolledBackAt) ?? null)
+      : null
+
   if (message.role === 'user') {
     return (
       <div className="group flex items-center justify-end gap-1.5">
+        {checkpoint && (
+          <button
+            type="button"
+            aria-label="回退本回合的磁盘改动"
+            title="回退本回合的磁盘改动"
+            onClick={() => setConfirming(true)}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg group-hover:opacity-100 focus:opacity-100"
+          >
+            <History size={12} />
+          </button>
+        )}
+
         {onRewind && (
           <button
             type="button"
@@ -47,6 +72,24 @@ export function MessageItem({ message, toolResults, toolProgress, onRewind }: Me
         <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-sm text-primary-fg">
           {message.content}
         </div>
+
+        {confirming && checkpoint && (
+          <ConfirmDialog
+            title="回退本回合的磁盘改动"
+            description={`会用检查点里的内容覆盖 ${checkpoint.fileCount} 个文件，之后再手动改过的地方也会被覆盖${
+              checkpoint.opaque.length > 0
+                ? `。另有 ${checkpoint.opaque.length} 项无法自动还原：${checkpoint.opaque.join('；')}`
+                : ''
+            }`}
+            confirmLabel="回退"
+            destructive
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false)
+              void rollbackCheckpoint(checkpoint.turnId)
+            }}
+          />
+        )}
       </div>
     )
   }

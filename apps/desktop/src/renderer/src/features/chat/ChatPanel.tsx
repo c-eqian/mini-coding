@@ -122,7 +122,7 @@ export function ChatPanel() {
           <div className="mx-auto max-w-3xl">
             <PermissionPrompt
               request={permission}
-              onRespond={(decision) => void respondPermission(decision)}
+              onRespond={(decision, options) => void respondPermission(decision, options)}
             />
           </div>
         )}

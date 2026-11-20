@@ -1,10 +1,15 @@
 import {
   agentAbortInputSchema,
   agentRunInputSchema,
+  editPreviewSettingSchema,
   IpcChannels,
   permissionRespondInputSchema
 } from '@mini-coding/shared'
 import { abortAgentRun, startAgentRun } from '../services/agentService'
+import {
+  getEditPreviewSetting,
+  saveEditPreviewSetting
+} from '../services/editPreviewService'
 import { resolvePermission } from '../services/permissionService'
 import { handle } from './handle'
 
@@ -33,8 +38,13 @@ export function registerAgentIpc(): void {
     abortAgentRun(agentAbortInputSchema.parse(request).runId)
   })
 
-  handle(IpcChannels.permissionRespond, (request) => {
+  handle(IpcChannels.permissionRespond, async (request) => {
     const input = permissionRespondInputSchema.parse(request)
-    resolvePermission(input.requestId, input.decision)
+    // 部分接受时这里会把改动写盘，所以要等它完成再回给渲染进程
+    await resolvePermission(input)
   })
+
+  handle(IpcChannels.editPreviewGet, () => getEditPreviewSetting())
+
+  handle(IpcChannels.editPreviewSave, (request) => saveEditPreviewSetting(editPreviewSettingSchema.parse(request)))
 }
