@@ -6,6 +6,11 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# 默认的 GITHUB_TOKEN 是只读的：创建 Release 需要写权限，
+# 否则会报 403「Resource not accessible by integration」。
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-latest
