@@ -1,5 +1,6 @@
-import { app, clipboard, ipcMain, shell } from 'electron'
-import { IpcChannels } from '@mini-coding/shared'
+import { app, clipboard, dialog, ipcMain, shell } from 'electron'
+import { dataDirChooseInputSchema, IpcChannels } from '@mini-coding/shared'
+import { chooseDataDir, getDataDirState, resetDataDir } from '../services/dataDirService'
 import { handle } from './handle'
 
 /** 注册关于页与剪贴板相关的 IPC 处理器 */
@@ -22,4 +23,25 @@ export function registerAppIpc(): void {
   handle(IpcChannels.appRevealData, () => {
     void shell.openPath(app.getPath('userData'))
   })
+
+  handle(IpcChannels.dataDirGet, () => getDataDirState())
+
+  // 不给目录时弹出系统选择框；给了就直接用（便于脚本与自测）
+  handle(IpcChannels.dataDirChoose, async (request) => {
+    const input = dataDirChooseInputSchema.parse(request)
+
+    if (input.directory?.trim()) {
+      return chooseDataDir(input.directory, input.copyExisting)
+    }
+
+    const picked = await dialog.showOpenDialog({
+      title: '选择数据保存目录',
+      properties: ['openDirectory', 'createDirectory']
+    })
+
+    if (picked.canceled || picked.filePaths.length === 0) return getDataDirState()
+    return chooseDataDir(picked.filePaths[0], input.copyExisting)
+  })
+
+  handle(IpcChannels.dataDirReset, () => resetDataDir())
 }

@@ -16,6 +16,8 @@ import type {
   AttachmentSaveResult,
   McpSettings,
   McpServerStatus,
+  DataDirChooseInput,
+  DataDirState,
   UpdateState,
   CompactionRunInput,
   CompactionSettings,
@@ -167,6 +169,11 @@ export const IpcChannels = {
   updateDownload: 'update:download',
   updateInstall: 'update:install',
 
+  // 数据目录
+  dataDirGet: 'data-dir:get',
+  dataDirChoose: 'data-dir:choose',
+  dataDirReset: 'data-dir:reset',
+
   // 记忆
   memoryGet: 'memory:get',
   memorySave: 'memory:save',
@@ -286,6 +293,9 @@ export interface IpcInvokeContract {
   [IpcChannels.updateCheck]: { req: undefined; res: UpdateState }
   [IpcChannels.updateDownload]: { req: undefined; res: UpdateState }
   [IpcChannels.updateInstall]: { req: undefined; res: UpdateState }
+  [IpcChannels.dataDirGet]: { req: undefined; res: DataDirState }
+  [IpcChannels.dataDirChoose]: { req: DataDirChooseInput; res: DataDirState }
+  [IpcChannels.dataDirReset]: { req: undefined; res: DataDirState }
 
   [IpcChannels.memoryGet]: { req: MemoryInput; res: MemoryView }
   [IpcChannels.memorySave]: { req: MemorySaveInput; res: MemoryView }

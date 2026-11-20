@@ -10,6 +10,7 @@ import {
   type CompactionSettings,
   type EditPreviewSetting,
   type McpSettings,
+  type DataDirChooseInput,
   type UpdateState,
   type WebToolsSetting,
   type GitDiffInput,
@@ -163,6 +164,13 @@ const api = {
     install: () => invoke(IpcChannels.updateInstall, undefined),
     onState: (listener: (state: UpdateState) => void): (() => void) =>
       subscribe(IpcChannels.updateState, listener)
+  },
+
+  dataDir: {
+    get: () => invoke(IpcChannels.dataDirGet, undefined),
+    /** 不传 directory 时弹出系统目录选择框 */
+    choose: (input: DataDirChooseInput) => invoke(IpcChannels.dataDirChoose, input),
+    reset: () => invoke(IpcChannels.dataDirReset, undefined)
   },
 
   clipboard: {

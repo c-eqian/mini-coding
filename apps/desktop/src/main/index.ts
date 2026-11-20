@@ -1,6 +1,7 @@
 import { app, globalShortcut } from 'electron'
 import { registerIpcHandlers } from './ipc'
 import { abortAllAgentRuns } from './services/agentService'
+import { applyDataDirSync, migrateDataDirIfNeeded } from './services/dataDirService'
 import { reloadMcpServers, stopMcpServers } from './services/mcpService'
 import { killAllShells } from './services/shellService'
 import { initUpdater } from './services/updateService'
@@ -13,6 +14,10 @@ import { createMainWindow, getMainWindow } from './window'
 registerPreviewScheme()
 
 // 单实例锁：重复启动时聚焦已有窗口，避免多开
+// 数据目录要在任何数据访问之前定下来：用户可能把它改到了别处。
+// 这一步必须同步做完，而且要早于单实例锁——锁文件就放在 userData 下。
+applyDataDirSync()
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
 if (!hasSingleInstanceLock) {
@@ -25,7 +30,10 @@ if (!hasSingleInstanceLock) {
     existingWindow.focus()
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    // 切换过数据目录时把现有数据复制过去，必须赶在打开数据库之前
+    await migrateDataDirIfNeeded()
+
     // 内容安全策略由渲染页面 head 里的 meta 标签下发（见 electron.vite.config.ts）。
     // 打包后渲染进程走 file://，webRequest.onHeadersReceived 拦不到这类请求。
     getDatabase()

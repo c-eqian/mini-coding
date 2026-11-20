@@ -4,7 +4,7 @@ import type { AppInfo } from '@mini-coding/shared'
 import { SHORTCUTS } from '@renderer/lib/shortcuts'
 import { useChatStore } from '@renderer/stores/chat'
 
-/** 设置页「关于」tab：版本、构建信息、数据目录与快捷键一览 */
+/** 设置页「关于」tab：只放信息（版本、构建、数据目录位置、快捷键），不放任何开关 */
 export function AboutSettings() {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [failed, setFailed] = useState(false)
@@ -62,6 +62,9 @@ export function AboutSettings() {
             <FolderOpen size={12} />
           </button>
         </div>
+        <p className="pl-[72px] text-[11px] text-fg-muted/80">
+          换了目录之后数据不会自动搬；想改位置或复制现有数据，去「通用」里的数据保存位置。
+        </p>
       </section>
 
       <section className="space-y-1.5">

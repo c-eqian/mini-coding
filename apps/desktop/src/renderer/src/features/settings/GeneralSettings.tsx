@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Loader2, Minimize2, Zap } from 'lucide-react'
 import type {
   CompactionSettings,
+  DataDirState,
   McpServerConfig,
   McpServerStatus,
   QuickSettings,
@@ -93,6 +94,10 @@ export function GeneralSettings() {
   const [mcpStatuses, setMcpStatuses] = useState<McpServerStatus[]>([])
   const [mcpDraft, setMcpDraft] = useState({ name: '', command: '', args: '' })
 
+  /** 数据保存位置：改完要重启才生效，所以状态里同时有「当前」与「待切换」 */
+  const [dataDir, setDataDir] = useState<DataDirState | null>(null)
+  const [copyExisting, setCopyExisting] = useState(true)
+
   useEffect(() => {
     void window.api.editPreview.get().then((setting) => setEditPreview(setting.enabled))
     void window.api.web.get().then((setting) => {
@@ -101,6 +106,7 @@ export function GeneralSettings() {
     })
     void window.api.mcp.get().then((settings) => setMcpServers(settings.servers))
     void window.api.mcp.reload().then(setMcpStatuses)
+    void window.api.dataDir.get().then(setDataDir)
   }, [])
 
   async function updateEditPreview(enabled: boolean): Promise<void> {
@@ -142,6 +148,14 @@ export function GeneralSettings() {
     ])
 
     setMcpDraft({ name: '', command: '', args: '' })
+  }
+
+  async function pickDataDir(): Promise<void> {
+    setDataDir(await window.api.dataDir.choose({ copyExisting }))
+  }
+
+  async function resetDataDir(): Promise<void> {
+    setDataDir(await window.api.dataDir.reset())
   }
 
   useEffect(() => {
@@ -648,6 +662,64 @@ export function GeneralSettings() {
             添加
           </button>
         </div>
+      </section>
+
+      <section className="space-y-2 rounded-card border border-border bg-surface p-3">
+        <div className="min-w-0">
+          <p className="text-sm">数据保存位置</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            会话、技能、插件、检查点与附件都放这里。<span className="text-amber-400">改完要重启才生效。</span>
+          </p>
+        </div>
+
+        <p className="truncate font-mono text-[11px] text-fg-muted" title={dataDir?.current}>
+          {dataDir?.current ?? '正在读取…'}
+        </p>
+
+        <label className="flex items-center gap-2 text-[11px] text-fg-muted">
+          <input
+            type="checkbox"
+            aria-label="换目录时复制现有数据"
+            checked={copyExisting}
+            onChange={(event) => setCopyExisting(event.target.checked)}
+          />
+          换目录时把现有数据一起复制过去（不会删除原目录里的文件）
+        </label>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="更改数据目录"
+            onClick={() => void pickDataDir()}
+            className="rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            更改目录…
+          </button>
+
+          {(dataDir?.custom || dataDir?.pending) && (
+            <button
+              type="button"
+              aria-label="恢复默认数据目录"
+              onClick={() => void resetDataDir()}
+              className="rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              恢复默认
+            </button>
+          )}
+        </div>
+
+        {dataDir?.pending && (
+          <p className="text-[11px] text-amber-400">
+            重启后改用 {dataDir.pending}
+            {dataDir.pendingCopy ? '，会把现有数据复制过去' : '；现有数据不会自动搬过去'}
+          </p>
+        )}
+
+        {dataDir?.lastError && <p className="text-[11px] text-amber-400">{dataDir.lastError}</p>}
+
+        {!dataDir?.pending && dataDir?.custom && (
+          <p className="text-[11px] text-fg-muted">正在使用自定义目录；恢复默认后同样需要重启。</p>
+        )}
       </section>
     </div>
   )
