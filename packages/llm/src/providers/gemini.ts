@@ -65,7 +65,12 @@ function toGeminiContents(messages: ChatMessage[]): { system?: string; contents:
       continue
     }
 
-    contents.push({ role: 'user', parts: [{ text: message.content }] })
+    const userParts: unknown[] = [{ text: message.content }]
+    for (const image of message.images ?? []) {
+      userParts.push({ inlineData: { mimeType: image.mediaType, data: image.data } })
+    }
+
+    contents.push({ role: 'user', parts: userParts })
   }
 
   return {
@@ -79,7 +84,7 @@ export function createGeminiProvider(config: ProviderConfig): Provider {
   return {
     id: 'gemini',
     // Gemini 不返回独立的思考过程字段
-    capabilities: { tools: true, reasoning: false, requiresApiKey: true },
+    capabilities: { tools: true, reasoning: false, requiresApiKey: true, images: true },
 
     async *streamChat(request) {
       const { system, contents } = toGeminiContents(request.messages)

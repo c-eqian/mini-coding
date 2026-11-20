@@ -1,6 +1,9 @@
 import type { z } from 'zod'
 import type { GrantScope, ToolCall, ToolRisk } from '@mini-coding/shared'
 import type { IgnoreMatcher } from './gitignore'
+import type { ShellRunner } from './shell'
+import type { WebSearchRunner } from './web'
+import type { TaskRunner } from '../task'
 
 /** 请求用户放行某次工具调用所需的信息 */
 export interface PermissionPrompt {
@@ -31,14 +34,20 @@ export interface ToolContext {
   beforeTool?: (call: ToolCall, risk: ToolRisk) => Promise<void>
   /** 请求用户放行；返回是否执行，以及需要转达给模型的说明 */
   requestPermission: (prompt: PermissionPrompt) => Promise<PermissionOutcome>
+  /** 常驻进程能力；宿主不提供时常驻类工具会明确报错 */
+  shell?: ShellRunner | null
+  /** 联网检索能力；关闭联网工具时宿主不注入，相关工具也不会注册 */
+  web?: WebSearchRunner | null
+  /** 子任务能力；子智能体继承本上下文，但拿不到它自己（不能再往下派发） */
+  task?: TaskRunner | null
 }
 
 /** 擦除参数类型后的工具定义，供注册表与循环统一持有 */
 export interface ToolDefinition {
   name: string
   description: string
-  /** 参数定义，会转成 JSON Schema 交给模型 */
-  parameters: z.ZodTypeAny
+  /** 参数定义，会转成 JSON Schema 交给模型；给了 jsonSchema 时可以不填 */
+  parameters?: z.ZodTypeAny
   risk: ToolRisk
   /** 需要确认时展示给用户的一句话说明 */
   summarize: (args: unknown) => string
@@ -47,6 +56,13 @@ export interface ToolDefinition {
    * 返回 null 表示只能按工具名整体放开。
    */
   grantScope?: (args: unknown, workspaceRoot: string | null) => GrantScope | null
+  /** 工具依赖的宿主能力名；宿主没提供这项能力时不会把它注册进来 */
+  capability?: string
+  /**
+   * 现成的 JSON Schema。
+   * 外部工具（MCP 等）本来就带 schema，没必要绕一圈再转回来，注册表会优先用它。
+   */
+  jsonSchema?: Record<string, unknown>
   /** 执行并返回给模型看的文本结果 */
   execute: (args: unknown, context: ToolContext) => Promise<string>
 }
@@ -63,6 +79,7 @@ export function defineTool<Shape extends z.ZodTypeAny>(definition: {
   risk: ToolRisk
   summarize: (args: z.infer<Shape>) => string
   grantScope?: (args: z.infer<Shape>, workspaceRoot: string | null) => GrantScope | null
+  capability?: string
   execute: (args: z.infer<Shape>, context: ToolContext) => Promise<string>
 }): ToolDefinition {
   // 入参在调用前已经按 parameters 校验过，这里的类型擦除是安全的

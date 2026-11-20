@@ -60,7 +60,8 @@ function toOllamaMessages(messages: ChatMessage[]): unknown[] {
 export function createOllamaProvider(config: ProviderConfig): Provider {
   return {
     id: 'ollama',
-    capabilities: { tools: true, reasoning: true, requiresApiKey: false },
+    // 本地模型是否吃图片取决于具体模型，统一按不支持处理，由宿主降级成路径说明
+    capabilities: { tools: true, reasoning: true, requiresApiKey: false, images: false },
 
     async *streamChat(request) {
       const body: Record<string, unknown> = {

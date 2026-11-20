@@ -19,6 +19,7 @@ const BREAKDOWN_ROWS: { key: keyof ContextBreakdown; label: string }[] = [
   { key: 'memory', label: '记忆' },
   { key: 'skills', label: '技能' },
   { key: 'files', label: '引用文件' },
+  { key: 'web', label: '联网内容' },
   { key: 'history', label: '历史消息' },
   { key: 'tools', label: '工具' }
 ]

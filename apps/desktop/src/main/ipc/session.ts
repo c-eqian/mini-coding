@@ -16,6 +16,7 @@ import {
   setSessionModel
 } from '../storage/sessionRepository'
 import { clearPermissionGrants } from '../services/permissionService'
+import { killShellsForSession } from '../services/shellService'
 import { restoreSession, rewindSession } from '../services/rewindService'
 import { handle } from './handle'
 
@@ -39,8 +40,9 @@ export function registerSessionIpc(): void {
   handle(IpcChannels.sessionRemove, (request) => {
     const { id } = idInputSchema.parse(request)
     removeSession(id)
-    // 会话没了，它的工具授权也一并清掉
+    // 会话没了，它的工具授权与常驻进程也一并清掉
     clearPermissionGrants(id)
+    killShellsForSession(id)
   })
 
   handle(IpcChannels.sessionRewind, (request) => {

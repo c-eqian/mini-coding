@@ -1,6 +1,8 @@
 import { app, globalShortcut } from 'electron'
 import { registerIpcHandlers } from './ipc'
 import { abortAllAgentRuns } from './services/agentService'
+import { reloadMcpServers, stopMcpServers } from './services/mcpService'
+import { killAllShells } from './services/shellService'
 import { registerPreviewProtocol, registerPreviewScheme } from './services/previewProtocol'
 import { applyQuickShortcut, getQuickSettings, releaseQuickShortcut } from './services/quickService'
 import { closeDatabase, getDatabase } from './storage/database'
@@ -32,6 +34,9 @@ if (!hasSingleInstanceLock) {
     createMainWindow()
     applyQuickShortcut(getQuickSettings())
 
+    // MCP 服务器是本机进程，启动失败也只记在设置页里，不影响主流程
+    void reloadMcpServers().catch(() => undefined)
+
     app.on('activate', () => {
       if (!getMainWindow()) createMainWindow()
     })
@@ -41,6 +46,10 @@ if (!hasSingleInstanceLock) {
     globalShortcut.unregisterAll()
     releaseQuickShortcut()
     abortAllAgentRuns()
+    // 常驻进程要连子进程一起收掉，不然退出后会留孤儿
+    killAllShells()
+    // MCP 服务器是本机进程，同样要收掉
+    stopMcpServers()
     closeDatabase()
   })
 

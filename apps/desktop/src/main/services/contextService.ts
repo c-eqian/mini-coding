@@ -3,14 +3,17 @@ import {
   buildSystemPromptParts,
   estimateMessagesTokens,
   estimateTokens,
+  WEB_TOOL_NAMES,
   readReferencedFiles,
   splitForCompaction,
   type SystemPromptPartId
 } from '@mini-coding/agent-core'
-import { createProvider, type ChatMessage } from '@mini-coding/llm'
+import { createProvider, type ChatMessage, type ImagePart } from '@mini-coding/llm'
 import {
   compactionSettingsSchema,
   extractFileRefs,
+  extractImageRefs,
+  stripImageRefs,
   resolveContextWindow,
   type CompactionResult,
   type CompactionSettings,
@@ -20,6 +23,7 @@ import {
   type Message,
   type Session
 } from '@mini-coding/shared'
+import { readAttachment } from './attachmentService'
 import {
   clearCompaction,
   defaultCompactionSettings,
@@ -143,7 +147,10 @@ function repairToolResults(messages: ChatMessage[]): ChatMessage[] {
 }
 
 /** 把落库的消息还原成模型可用的对话历史 */
-export function toChatMessages(history: Message[]): ChatMessage[] {
+export function toChatMessages(
+  history: Message[],
+  options?: { images: boolean; loaded: Map<string, ImagePart> }
+): ChatMessage[] {
   const messages: ChatMessage[] = []
 
   for (const item of history) {
@@ -171,12 +178,66 @@ export function toChatMessages(history: Message[]): ChatMessage[] {
       continue
     }
 
-    messages.push({ role: 'user', content: item.content })
+    const refs = options ? extractImageRefs(item.content) : []
+    const attached = options?.images
+      ? refs.map((ref) => options.loaded.get(ref)).filter((image): image is ImagePart => Boolean(image))
+      : []
+
+    if (refs.length > 0 && attached.length === 0) {
+      // 图片发不出去时如实说明，别让模型对着一条路径猜
+      messages.push({
+        role: 'user',
+        content: `${item.content}\n（有 ${refs.length} 张图片没有随消息发送：${
+          options?.images ? '附件读取失败' : '当前模型不支持图片输入'
+        }，请只依据文字与路径回答。）`
+      })
+      continue
+    }
+
+    messages.push({
+      role: 'user',
+      content: refs.length > 0 ? stripImageRefs(item.content) : item.content,
+      images: attached.length > 0 ? attached : undefined
+    })
   }
 
   return repairToolResults(messages)
 }
 
+/** 会话所用的供应商是否能把图片带给模型；拿不准时按不支持处理 */
+function supportsImages(modelConfigId: string | null): boolean {
+  if (!modelConfigId) return false
+
+  const modelConfig = findModelConfig(modelConfigId)
+  if (!modelConfig) return false
+
+  try {
+    return createProvider({
+      providerId: modelConfig.providerId,
+      baseUrl: modelConfig.baseUrl,
+      apiKey: modelConfig.apiKey
+    }).capabilities.images
+  } catch {
+    return false
+  }
+}
+
+/** 把历史里引用到的图片读成 base64，同一张只读一次 */
+async function loadImages(history: Message[]): Promise<Map<string, ImagePart>> {
+  const loaded = new Map<string, ImagePart>()
+
+  for (const message of history) {
+    if (message.role !== 'user') continue
+
+    for (const ref of extractImageRefs(message.content)) {
+      if (loaded.has(ref)) continue
+      const image = await readAttachment(ref)
+      if (image) loaded.set(ref, image)
+    }
+  }
+
+  return loaded
+}
 /** 最后一条用户消息里 @ 引用的文件；重试时复用同一条消息，自然拿到同样的引用 */
 function lastUserRefs(messages: Message[]): string[] {
   const last = [...messages].reverse().find((message) => message.role === 'user')
@@ -214,7 +275,28 @@ async function assemble(
     return part ? estimateTokens(part.text) : 0
   }
 
-  const chatMessages = toChatMessages(history)
+  const chatMessages = toChatMessages(history, {
+    // 图片能不能发取决于供应商；不支持的走降级分支，正文里会说明
+    images: supportsImages(session.modelConfigId),
+    loaded: await loadImages(history)
+  })
+
+  // 联网抓回来的正文单独列出来：它是外部内容，最容易一下子吃满上下文。
+  // 归属靠工具调用 id 反查名字，历史里的分项之和因此仍然等于总量。
+  const toolNameById = new Map<string, string>()
+  for (const message of history) {
+    for (const call of message.toolCalls ?? []) toolNameById.set(call.id, call.name)
+  }
+
+  const webTokens = history.reduce((sum, message) => {
+    if (message.role !== 'tool' || !message.toolCallId) return sum
+
+    const name = toolNameById.get(message.toolCallId)
+    const isWeb = name ? (WEB_TOOL_NAMES as readonly string[]).includes(name) : false
+    return isWeb ? sum + estimateTokens(message.content) : sum
+  }, 0)
+
+  const historyTokens = estimateMessagesTokens(chatMessages)
 
   const breakdown: ContextBreakdown = {
     base: tokensOf('base'),
@@ -223,7 +305,8 @@ async function assemble(
     memory: tokensOf('memory'),
     skills: tokensOf('skills'),
     files: tokensOf('files'),
-    history: estimateMessagesTokens(chatMessages),
+    web: webTokens,
+    history: Math.max(0, historyTokens - webTokens),
     tools: toolTokens
   }
 

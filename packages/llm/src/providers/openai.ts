@@ -52,6 +52,19 @@ function toOpenAiMessages(messages: ChatMessage[]): unknown[] {
       }
     }
 
+    if (message.images?.length) {
+      return {
+        role: message.role,
+        content: [
+          { type: 'text', text: message.content },
+          ...message.images.map((image) => ({
+            type: 'image_url',
+            image_url: { url: `data:${image.mediaType};base64,${image.data}` }
+          }))
+        ]
+      }
+    }
+
     return { role: message.role, content: message.content }
   })
 }
@@ -60,7 +73,7 @@ function toOpenAiMessages(messages: ChatMessage[]): unknown[] {
 export function createOpenAiProvider(config: ProviderConfig): Provider {
   return {
     id: 'openai',
-    capabilities: { tools: true, reasoning: true, requiresApiKey: true },
+    capabilities: { tools: true, reasoning: true, requiresApiKey: true, images: true },
 
     async *streamChat(request) {
       const body: Record<string, unknown> = {

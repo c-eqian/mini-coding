@@ -17,6 +17,8 @@ interface AnthropicContentBlock {
   tool_use_id?: string
   content?: unknown
   cache_control?: { type: string }
+  /** type 为 image 时的图片来源 */
+  source?: { type: 'base64'; media_type: string; data: string }
 }
 
 interface AnthropicMessage {
@@ -107,7 +109,15 @@ function toAnthropicMessages(messages: ChatMessage[]): {
       continue
     }
 
-    converted.push({ role: 'user', content: [{ type: 'text', text: message.content }] })
+    const userBlocks: AnthropicContentBlock[] = [{ type: 'text', text: message.content }]
+    for (const image of message.images ?? []) {
+      userBlocks.push({
+        type: 'image',
+        source: { type: 'base64', media_type: image.mediaType, data: image.data }
+      })
+    }
+
+    converted.push({ role: 'user', content: userBlocks })
   }
 
   return {
@@ -130,7 +140,7 @@ function markCacheBreakpoint(messages: AnthropicMessage[]): void {
 export function createAnthropicProvider(config: ProviderConfig): Provider {
   return {
     id: 'anthropic',
-    capabilities: { tools: true, reasoning: true, requiresApiKey: true },
+    capabilities: { tools: true, reasoning: true, requiresApiKey: true, images: true },
 
     async *streamChat(request) {
       const { system, messages } = toAnthropicMessages(request.messages)

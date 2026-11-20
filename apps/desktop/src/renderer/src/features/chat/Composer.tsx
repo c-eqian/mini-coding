@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import type { WorkspaceFile } from '@mini-coding/shared'
+import { isImagePath } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
 import { useLayoutStore } from '@renderer/stores/layout'
@@ -238,10 +239,24 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     if (result.message) showNotice(result.message)
   }
 
-  /** 把选中的文件路径插进输入框，内容交给 read_file 工具按需读取 */
+  /** 图片走附件通道（内容会随消息发给模型），其它文件只插入路径交给 read_file */
   async function insertAttachment(): Promise<void> {
     const picked = await window.api.file.pick()
     if (!picked) return
+
+    if (sessionId && isImagePath(picked.path)) {
+      const saved = await window.api.attachment
+        .save({ sessionId, path: picked.path })
+        .catch(() => null)
+
+      if (saved) {
+        const current = valueRef.current.trimEnd()
+        setValue(current ? `${current} ${saved.markdown}` : saved.markdown)
+        setDismissed(true)
+        areaRef.current?.focus()
+        return
+      }
+    }
 
     const current = valueRef.current.trimEnd()
     setValue(current ? `${current} ${picked.path}` : picked.path)

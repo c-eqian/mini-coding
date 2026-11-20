@@ -9,6 +9,8 @@ import {
   type CreateSessionInput,
   type CompactionSettings,
   type EditPreviewSetting,
+  type McpSettings,
+  type WebToolsSetting,
   type GitDiffInput,
   type GitSyncAction,
   type IpcEventChannel,
@@ -134,6 +136,22 @@ const api = {
   editPreview: {
     get: () => invoke(IpcChannels.editPreviewGet, undefined),
     save: (input: EditPreviewSetting) => invoke(IpcChannels.editPreviewSave, input)
+  },
+
+  web: {
+    get: () => invoke(IpcChannels.webGet, undefined),
+    save: (input: WebToolsSetting) => invoke(IpcChannels.webSave, input)
+  },
+
+  attachment: {
+    /** 把选中的图片存进附件目录，返回可直接插进输入框的 markdown */
+    save: (input: { sessionId: string; path: string }) => invoke(IpcChannels.attachmentSave, input)
+  },
+
+  mcp: {
+    get: () => invoke(IpcChannels.mcpGet, undefined),
+    save: (input: McpSettings) => invoke(IpcChannels.mcpSave, input),
+    reload: () => invoke(IpcChannels.mcpReload, undefined)
   },
 
   clipboard: {

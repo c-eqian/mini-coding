@@ -11,6 +11,11 @@ import type {
   CreateSessionInput,
   CompactionResult,
   EditPreviewSetting,
+  WebToolsSetting,
+  AttachmentSaveInput,
+  AttachmentSaveResult,
+  McpSettings,
+  McpServerStatus,
   CompactionRunInput,
   CompactionSettings,
   CompactionState,
@@ -142,6 +147,18 @@ export const IpcChannels = {
   editPreviewGet: 'edit-preview:get',
   editPreviewSave: 'edit-preview:save',
 
+  // 联网工具
+  webGet: 'web-tools:get',
+  webSave: 'web-tools:save',
+
+  // 图片附件
+  attachmentSave: 'attachment:save',
+
+  // MCP 服务器
+  mcpGet: 'mcp:get',
+  mcpSave: 'mcp:save',
+  mcpReload: 'mcp:reload',
+
   // 记忆
   memoryGet: 'memory:get',
   memorySave: 'memory:save',
@@ -251,6 +268,12 @@ export interface IpcInvokeContract {
   [IpcChannels.snapshotRollback]: { req: SnapshotRollbackInput; res: SnapshotRollbackResult }
   [IpcChannels.editPreviewGet]: { req: undefined; res: EditPreviewSetting }
   [IpcChannels.editPreviewSave]: { req: EditPreviewSetting; res: EditPreviewSetting }
+  [IpcChannels.webGet]: { req: undefined; res: WebToolsSetting }
+  [IpcChannels.webSave]: { req: WebToolsSetting; res: WebToolsSetting }
+  [IpcChannels.attachmentSave]: { req: AttachmentSaveInput; res: AttachmentSaveResult }
+  [IpcChannels.mcpGet]: { req: undefined; res: McpSettings }
+  [IpcChannels.mcpSave]: { req: McpSettings; res: McpServerStatus[] }
+  [IpcChannels.mcpReload]: { req: undefined; res: McpServerStatus[] }
 
   [IpcChannels.memoryGet]: { req: MemoryInput; res: MemoryView }
   [IpcChannels.memorySave]: { req: MemorySaveInput; res: MemoryView }

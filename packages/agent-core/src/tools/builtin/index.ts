@@ -4,6 +4,9 @@ import { grepTool } from './grep'
 import { listDirTool } from './listDir'
 import { readFileTool } from './readFile'
 import { runCommandTool } from './runCommand'
+import { SHELL_TOOLS } from './shellTools'
+import { TASK_TOOLS } from './taskTools'
+import { WEB_TOOLS } from './webTools'
 import { writeFileTool } from './writeFile'
 
 export { applyTextEdit } from './editFile'
@@ -15,5 +18,8 @@ export const BUILTIN_TOOLS: ToolDefinition[] = [
   grepTool,
   writeFileTool,
   editFileTool,
-  runCommandTool
+  runCommandTool,
+  ...SHELL_TOOLS,
+  ...WEB_TOOLS,
+  ...TASK_TOOLS
 ]

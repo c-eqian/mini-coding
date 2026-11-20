@@ -12,10 +12,15 @@ export function createToolRegistry(definitions: ToolDefinition[]): ToolRegistry 
   const byName = new Map(definitions.map((definition) => [definition.name, definition]))
 
   const specs = definitions.map((definition) => {
-    const parameters = zodToJsonSchema(definition.parameters, {
-      target: 'jsonSchema7',
-      $refStrategy: 'none'
-    }) as Record<string, unknown>
+    // 外部工具带的就是 JSON Schema，直接用它，别再转一圈
+    const parameters =
+      definition.jsonSchema ??
+      (definition.parameters
+        ? (zodToJsonSchema(definition.parameters, {
+            target: 'jsonSchema7',
+            $refStrategy: 'none'
+          }) as Record<string, unknown>)
+        : { type: 'object', properties: {} })
 
     // 部分供应商不接受 $schema 字段
     delete parameters.$schema

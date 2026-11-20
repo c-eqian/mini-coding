@@ -1,6 +1,13 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Loader2, Minimize2, Zap } from 'lucide-react'
-import type { CompactionSettings, QuickSettings, QuickState } from '@mini-coding/shared'
+import type {
+  CompactionSettings,
+  McpServerConfig,
+  McpServerStatus,
+  QuickSettings,
+  QuickState,
+  WebToolsSetting
+} from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
 import { useCompactionStore } from '@renderer/stores/compaction'
@@ -77,13 +84,64 @@ export function GeneralSettings() {
   /** 编辑前预览：打开后写文件会先给 diff，由用户逐块决定 */
   const [editPreview, setEditPreview] = useState(false)
 
+  /** 联网工具：默认关闭，检索后端由用户自己填 */
+  const [webSetting, setWebSetting] = useState<WebToolsSetting>({ enabled: false, searchUrl: '' })
+  const [webUrlDraft, setWebUrlDraft] = useState('')
+
+  /** MCP 服务器：命令与参数都由用户自己填，状态以主进程实际连接结果为准 */
+  const [mcpServers, setMcpServers] = useState<McpServerConfig[]>([])
+  const [mcpStatuses, setMcpStatuses] = useState<McpServerStatus[]>([])
+  const [mcpDraft, setMcpDraft] = useState({ name: '', command: '', args: '' })
+
   useEffect(() => {
     void window.api.editPreview.get().then((setting) => setEditPreview(setting.enabled))
+    void window.api.web.get().then((setting) => {
+      setWebSetting(setting)
+      setWebUrlDraft(setting.searchUrl)
+    })
+    void window.api.mcp.get().then((settings) => setMcpServers(settings.servers))
+    void window.api.mcp.reload().then(setMcpStatuses)
   }, [])
 
   async function updateEditPreview(enabled: boolean): Promise<void> {
     const setting = await window.api.editPreview.save({ enabled })
     setEditPreview(setting.enabled)
+  }
+
+  async function updateWeb(next: Partial<WebToolsSetting>): Promise<void> {
+    const setting = await window.api.web.save({ ...webSetting, ...next })
+    setWebSetting(setting)
+    setWebUrlDraft(setting.searchUrl)
+  }
+
+  async function saveMcpServers(next: McpServerConfig[]): Promise<void> {
+    setMcpServers(next)
+    setMcpStatuses(await window.api.mcp.save({ servers: next }))
+  }
+
+  function updateMcpServer(id: string, patch: Partial<McpServerConfig>): void {
+    void saveMcpServers(mcpServers.map((server) => (server.id === id ? { ...server, ...patch } : server)))
+  }
+
+  function addMcpServer(): void {
+    const name = mcpDraft.name.trim()
+    const command = mcpDraft.command.trim()
+    if (!name || !command) return
+
+    void saveMcpServers([
+      ...mcpServers,
+      {
+        id: `mcp-${Date.now().toString(36)}`,
+        name,
+        command,
+        args: mcpDraft.args.trim() ? mcpDraft.args.trim().split(/\s+/) : [],
+        env: '',
+        readOnly: false,
+        enabled: true
+      }
+    ])
+
+    setMcpDraft({ name: '', command: '', args: '' })
   }
 
   useEffect(() => {
@@ -438,6 +496,156 @@ export function GeneralSettings() {
                 editPreview ? 'left-4' : 'left-0.5'
               )}
             />
+          </button>
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm">联网工具</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+              打开后模型可以检索网页与打开链接。检索走你自己配置的服务，抓到的正文会算进上下文。
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={webSetting.enabled}
+            aria-label="联网工具"
+            onClick={() => void updateWeb({ enabled: !webSetting.enabled })}
+            className={cn(
+              'relative mt-0.5 h-4 w-8 shrink-0 rounded-full transition-colors',
+              webSetting.enabled ? 'bg-primary' : 'bg-surface-hover'
+            )}
+          >
+            <span
+              className={cn(
+                'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
+                webSetting.enabled ? 'left-4' : 'left-0.5'
+              )}
+            />
+          </button>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-fg-muted" htmlFor="web-search-url">
+            检索服务地址（用 {'{query}'} 占位查询词；留空则只保留打开链接）
+          </label>
+          <input
+            id="web-search-url"
+            aria-label="检索服务地址"
+            value={webUrlDraft}
+            onChange={(event) => setWebUrlDraft(event.target.value)}
+            onBlur={() => void updateWeb({ searchUrl: webUrlDraft.trim() })}
+            placeholder="https://searx.example.com/search?format=json&q={query}"
+            className="w-full rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+        <div className="min-w-0">
+          <p className="text-sm">MCP 服务器</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            接进来的工具和内置工具走同一套权限确认。注意：MCP server 是本机代码，以应用自身的权限运行，这里不做沙箱。
+          </p>
+        </div>
+
+        {mcpServers.length === 0 && <p className="text-xs text-fg-muted">还没有配置服务器。</p>}
+
+        <div className="space-y-2">
+          {mcpServers.map((server) => {
+            const status = mcpStatuses.find((item) => item.id === server.id)
+
+            return (
+              <div key={server.id} className="space-y-1 rounded-md border border-border bg-overlay p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs text-fg">{server.name}</span>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label={`${server.readOnly ? '取消只读' : '设为只读'} ${server.name}`}
+                      onClick={() => updateMcpServer(server.id, { readOnly: !server.readOnly })}
+                      className={cn(
+                        'rounded-md border border-border px-2 py-0.5 text-[11px]',
+                        server.readOnly ? 'text-emerald-400' : 'text-fg-muted'
+                      )}
+                    >
+                      {server.readOnly ? '只读' : '需确认'}
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label={`${server.enabled ? '停用' : '启用'} ${server.name}`}
+                      onClick={() => updateMcpServer(server.id, { enabled: !server.enabled })}
+                      className={cn(
+                        'rounded-md border border-border px-2 py-0.5 text-[11px]',
+                        server.enabled ? 'text-fg' : 'text-fg-muted'
+                      )}
+                    >
+                      {server.enabled ? '已启用' : '已停用'}
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label={`删除 ${server.name}`}
+                      onClick={() => void saveMcpServers(mcpServers.filter((item) => item.id !== server.id))}
+                      className="rounded-md border border-border px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+
+                <p className="truncate text-[11px] text-fg-muted">
+                  {server.command} {server.args.join(' ')}
+                </p>
+                <p className={cn('text-[11px]', status?.error ? 'text-amber-400' : 'text-fg-muted')}>
+                  {!server.enabled
+                    ? '未启用'
+                    : status?.error
+                      ? status.error
+                      : status?.connected
+                        ? `已连接，${status.toolNames.length} 个工具`
+                        : '尚未连接'}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="MCP 名称"
+            value={mcpDraft.name}
+            onChange={(event) => setMcpDraft({ ...mcpDraft, name: event.target.value })}
+            placeholder="名称"
+            className="w-24 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+          />
+          <input
+            aria-label="MCP 命令"
+            value={mcpDraft.command}
+            onChange={(event) => setMcpDraft({ ...mcpDraft, command: event.target.value })}
+            placeholder="命令，例如 npx"
+            className="w-28 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+          />
+          <input
+            aria-label="MCP 参数"
+            value={mcpDraft.args}
+            onChange={(event) => setMcpDraft({ ...mcpDraft, args: event.target.value })}
+            placeholder="参数，空格分隔"
+            className="min-w-32 flex-1 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            aria-label="添加 MCP 服务器"
+            onClick={addMcpServer}
+            className="rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-fg"
+          >
+            添加
           </button>
         </div>
       </section>

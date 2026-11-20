@@ -41,9 +41,14 @@ async function executeCall(call: ToolCall, options: AgentRunOptions): Promise<To
     return failed(`工具参数不是合法 JSON：${call.arguments}`)
   }
 
-  const parsed = definition.parameters.safeParse(raw)
-  if (!parsed.success) {
-    return failed(`工具参数校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}`)
+  // 外部工具（MCP 等）没有本地 schema，参数原样交给它自己校验
+  let args: unknown = raw
+  if (definition.parameters) {
+    const parsed = definition.parameters.safeParse(raw)
+    if (!parsed.success) {
+      return failed(`工具参数校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}`)
+    }
+    args = parsed.data
   }
 
   const context = options.toolContext
@@ -53,7 +58,7 @@ async function executeCall(call: ToolCall, options: AgentRunOptions): Promise<To
     const outcome = await context.requestPermission({
       call,
       risk: definition.risk,
-      summary: definition.summarize(parsed.data)
+      summary: definition.summarize(args)
     })
 
     if (!outcome.allowed || options.signal.aborted) {
@@ -75,7 +80,7 @@ async function executeCall(call: ToolCall, options: AgentRunOptions): Promise<To
       // 宿主自己会记录留底失败
     }
 
-    const output = await definition.execute(parsed.data, context)
+    const output = await definition.execute(args, context)
     return {
       callId: call.id,
       name: call.name,

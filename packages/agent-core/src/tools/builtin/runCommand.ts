@@ -27,7 +27,12 @@ export const runCommandTool = defineTool({
   summarize: (args) => `执行命令「${args.command}」`,
   grantScope: (args) => commandGrantScope(args.command),
   execute(args, context) {
-    const cwd = args.cwd ?? context.workspaceRoot ?? process.cwd()
+    // 复用本会话记住的工作目录，让 shell_start 里的 cd 对后续命令也生效
+    const cwd =
+      args.cwd ??
+      context.shell?.resolveCwd(context.workspaceRoot) ??
+      context.workspaceRoot ??
+      process.cwd()
     const timeoutMs = args.timeout_ms ?? DEFAULT_TIMEOUT_MS
 
     return new Promise<string>((resolve, reject) => {

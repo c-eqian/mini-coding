@@ -14,6 +14,8 @@ export const contextBreakdownSchema = z.object({
   skills: z.number(),
   /** 本轮 @ 引用的文件正文 */
   files: z.number(),
+  /** 联网工具抓回来的正文，从历史消息里单独分出来 */
+  web: z.number(),
   /** 历史消息 */
   history: z.number(),
   /** 工具 schema */

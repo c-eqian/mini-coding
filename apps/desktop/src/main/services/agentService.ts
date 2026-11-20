@@ -20,6 +20,10 @@ import { findProject } from '../storage/projectRepository'
 import { findSession } from '../storage/sessionRepository'
 import { prepareRunContext } from './contextService'
 import { getEditPreviewSetting, planEditPreview } from './editPreviewService'
+import { createShellRunner } from './shellService'
+import { getMcpToolDefinitions } from './mcpService'
+import { createTaskRunner } from './taskService'
+import { createWebSearchRunner } from './webService'
 import { beginCheckpoint, captureFile, finishCheckpoint, noteOpaque } from './snapshotService'
 import { invalidateWorkspaceIndex } from './workspaceService'
 import { captureMemoryFromTurn } from './memoryService'
@@ -105,7 +109,25 @@ async function executeRun(
   const checkpoint = beginCheckpoint(session.id, userMessage?.id ?? null, project?.path ?? null)
 
   // 工具 schema 每轮都会发给模型，先建出来：压缩阈值与上下文用量都要把它算进去
-  const tools = createToolRegistry([...BUILTIN_TOOLS, ...getPluginToolDefinitions()])
+  // 依赖宿主能力的工具（联网等）在没开对应能力时直接不注册，免得模型白试一次
+  const web = createWebSearchRunner()
+  const capabilities = new Set<string>(web ? ['web'] : [])
+  const availableTools = [
+    ...BUILTIN_TOOLS,
+    ...getPluginToolDefinitions(),
+    // 已连接的 MCP 工具走同一套注册表，因此权限、快照、子任务都自动一致
+    ...getMcpToolDefinitions()
+  ].filter((tool) => !tool.capability || capabilities.has(tool.capability))
+  const tools = createToolRegistry(availableTools)
+
+  // 子智能体跟主对话用同一个模型
+  const taskConfig = session.modelConfigId ? findModelConfig(session.modelConfigId) : null
+  const taskProvider = taskConfig
+    ? { providerId: taskConfig.providerId, baseUrl: taskConfig.baseUrl, apiKey: taskConfig.apiKey }
+    : null
+  const taskModel = taskConfig
+    ? (session.model ?? taskConfig.model ?? taskConfig.models[0] ?? null)
+    : null
 
   // 组装这一轮要发送的上下文：历史过长时先压缩，项目记忆与本轮技能一并注入。
   // 压缩只影响这次发送的内容，库里存的消息保持原样。
@@ -132,6 +154,9 @@ async function executeRun(
     signal: controller.signal,
     // 按项目根读一次 .gitignore，工具侧据此跳过被忽略的内容
     ignore: await loadIgnoreMatcher(project?.path ?? null),
+    // 常驻进程按会话持有，跨轮次复用同一批进程与工作目录
+    shell: createShellRunner(session.id, project?.path ?? null),
+    web,
     beforeTool: async (call, risk) => {
       if (risk === 'read') return
 
@@ -195,6 +220,14 @@ async function executeRun(
       )
     }
   }
+
+  // 子智能体继承本轮上下文（同一套确认闸门、常驻进程与联网能力），只是不能再往下派发
+  toolContext.task = createTaskRunner({
+    providerConfig: taskProvider,
+    model: taskModel,
+    definitions: availableTools,
+    context: () => toolContext
+  })
 
   const batcher = createDeltaBatcher(runId, session.id, emit)
   let pendingContent = ''

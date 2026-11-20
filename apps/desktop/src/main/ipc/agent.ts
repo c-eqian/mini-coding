@@ -1,15 +1,21 @@
 import {
   agentAbortInputSchema,
   agentRunInputSchema,
+  attachmentSaveInputSchema,
   editPreviewSettingSchema,
   IpcChannels,
-  permissionRespondInputSchema
+  mcpSettingsSchema,
+  permissionRespondInputSchema,
+  webToolsSettingSchema
 } from '@mini-coding/shared'
 import { abortAgentRun, startAgentRun } from '../services/agentService'
+import { saveAttachment } from '../services/attachmentService'
+import { getMcpSettings, reloadMcpServers, saveMcpSettings } from '../services/mcpService'
 import {
   getEditPreviewSetting,
   saveEditPreviewSetting
 } from '../services/editPreviewService'
+import { getWebToolsSetting, saveWebToolsSetting } from '../services/webService'
 import { resolvePermission } from '../services/permissionService'
 import { handle } from './handle'
 
@@ -47,4 +53,25 @@ export function registerAgentIpc(): void {
   handle(IpcChannels.editPreviewGet, () => getEditPreviewSetting())
 
   handle(IpcChannels.editPreviewSave, (request) => saveEditPreviewSetting(editPreviewSettingSchema.parse(request)))
+
+  handle(IpcChannels.webGet, () => getWebToolsSetting())
+
+  handle(IpcChannels.webSave, (request) => saveWebToolsSetting(webToolsSettingSchema.parse(request)))
+
+  handle(IpcChannels.attachmentSave, async (request) => {
+    const input = attachmentSaveInputSchema.parse(request)
+    const ref = await saveAttachment(input.sessionId, input.path)
+
+    return { ref, markdown: `![图片](${ref})` }
+  })
+
+  handle(IpcChannels.mcpGet, () => getMcpSettings())
+
+  // 保存后立刻重连，界面上看到的状态就是真实状态
+  handle(IpcChannels.mcpSave, async (request) => {
+    saveMcpSettings(mcpSettingsSchema.parse(request))
+    return reloadMcpServers()
+  })
+
+  handle(IpcChannels.mcpReload, () => reloadMcpServers())
 }
