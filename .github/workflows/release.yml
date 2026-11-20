@@ -13,9 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 版本以 package.json 的 packageManager 为准，这里不要再写 version，
+      # 否则会和它冲突（action-setup 会直接报 Multiple versions of pnpm specified）。
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - uses: actions/setup-node@v4
         with:
@@ -44,6 +44,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mini-coding-windows
+          # latest.yml 由 electron-builder 生成；万一命名变了也别把整条流水线拖挂
+          if-no-files-found: warn
           path: |
             apps/desktop/dist-app/*.exe
             apps/desktop/dist-app/latest.yml
@@ -54,6 +56,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          # 缺文件只警告，不要因此判定发布失败
+          fail_on_unmatched_files: false
           files: |
             apps/desktop/dist-app/*.exe
             apps/desktop/dist-app/latest.yml
