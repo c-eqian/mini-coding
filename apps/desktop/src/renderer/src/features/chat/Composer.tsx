@@ -73,11 +73,17 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
   )
 
-  // 只在输入命令名的阶段展开面板，敲了空格就交给正常输入
-  const slashOpen = value.startsWith('/') && !/\s/.test(value) && !dismissed
+  // 末尾以 / 开头的词就展开面板：允许先写内容再用斜杠挑命令/技能
+  const slashToken = useMemo(() => {
+    const match = /(^|\s)\/([^\s/]*)$/.exec(value)
+    if (!match) return null
+    return { query: match[2], start: match.index + match[1].length }
+  }, [value])
+
+  const slashOpen = slashToken !== null && !dismissed
   const entries = useMemo(
-    () => (slashOpen ? filterEntries(value.slice(1), usableSkills, pluginCommands) : []),
-    [slashOpen, value, usableSkills, pluginCommands]
+    () => (slashOpen ? filterEntries(slashToken?.query ?? '', usableSkills, pluginCommands) : []),
+    [slashOpen, slashToken, usableSkills, pluginCommands]
   )
 
   /** 输入框末尾的 @ 引用；query 是 @ 之后到末尾的内容 */
@@ -288,15 +294,21 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
   /** 选中一行：技能加入本轮选择，命令立即执行 */
   function pickEntry(entry: SlashEntry): void {
+    // 去掉末尾那个 /词，保留用户已经写下的内容
+    const token = slashToken
+    const before = token ? valueRef.current.slice(0, token.start) : ''
+    const after = token ? valueRef.current.slice(token.start + 1 + token.query.length) : ''
+    const rest = `${before}${after}`.replace(/\s+$/, '')
+
     if (entry.kind === 'skill') {
       toggleSelected(entry.skill.id)
-      setValue('')
+      setValue(rest)
       setDismissed(true)
       return
     }
 
     if (entry.kind === 'plugin-command') {
-      setValue('')
+      setValue(rest)
       setDismissed(true)
       void (async () => {
         const result = await runPluginCommand(entry.pluginCommand.name, '')
@@ -306,7 +318,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     }
 
     if (entry.command.usage) {
-      setValue(`/${entry.command.name} `)
+      // 命令只有写在整段开头才会被执行，所以已经写了内容时把命令挪到前面，原文当参数
+      setValue(rest ? `/${entry.command.name} ${rest}` : `/${entry.command.name} `)
       setDismissed(false)
       return
     }
@@ -351,7 +364,9 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   function pickFile(file: WorkspaceFile): void {
     if (!fileToken) return
 
-    setValue(`${valueRef.current.slice(0, fileToken.start)}@${file.path} `)
+    // 路径里有空格时必须用引号包起来，否则识别时会断在空格上
+    const reference = /\s/.test(file.path) ? `@"${file.path}"` : `@${file.path}`
+    setValue(`${valueRef.current.slice(0, fileToken.start)}${reference} `)
     setDismissed(true)
     areaRef.current?.focus()
   }
@@ -465,7 +480,9 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
               type="button"
               aria-label="命令面板"
               title="输入 / 查看可用命令与技能"
-              onClick={() => setValue('/')}
+              onClick={() =>
+                setValue((current) => (current.trim() ? `${current.replace(/\s+$/, '')} /` : '/'))
+              }
               className={cn(
                 'grid h-7 w-7 place-items-center rounded-md font-mono text-sm transition-colors',
                 slashOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'

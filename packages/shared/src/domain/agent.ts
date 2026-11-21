@@ -17,13 +17,18 @@ export const agentRunInputSchema = z.object({
 
 export type AgentRunInput = z.infer<typeof agentRunInputSchema>
 
-/** 中断一次生成 */
+/** 空字符串按「没给」处理：草稿在拿到真实 runId 之前就是空串，不该因此报校验错 */
+const optionalId = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().min(1).optional()
+)
+
 export const agentAbortInputSchema = z
   .object({
     /** 要中止的那一轮 */
-    runId: z.string().min(1).optional(),
-    /** 或者：中止这个会话里所有还在跑的轮次（runId 过期或丢失时的退路） */
-    sessionId: z.string().min(1).optional()
+    runId: optionalId,
+    /** 或者：中止这个会话里所有还在跑的轮次（runId 过期或还没拿到时的退路） */
+    sessionId: optionalId
   })
   .refine((value) => Boolean(value.runId || value.sessionId), {
     message: '至少要给出 runId 或 sessionId'

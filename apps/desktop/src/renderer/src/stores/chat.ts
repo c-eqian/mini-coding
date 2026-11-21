@@ -178,7 +178,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // 切换会话时把还在跑的生成停掉，避免事件落到别的会话上
     const draft = get().draft
     if (draft) {
-      await window.api.agent.abort({ runId: draft.runId, sessionId: get().sessionId ?? undefined })
+      await window.api.agent.abort({
+        runId: draft.runId || undefined,
+        sessionId: get().sessionId ?? undefined
+      })
     }
 
     if (!session) {
@@ -303,7 +306,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     try {
       const aborted = await window.api.agent.abort({
-        runId: draft.runId,
+        // 草稿里的 runId 可能是空串（还没拿到真实 id），这里转成 undefined 交给会话兜底
+        runId: draft.runId || undefined,
         sessionId: sessionId ?? undefined
       })
 
