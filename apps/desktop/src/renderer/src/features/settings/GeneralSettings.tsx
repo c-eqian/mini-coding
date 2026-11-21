@@ -10,6 +10,7 @@ import type {
   WebToolsSetting
 } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { exactTokens, formatTokens } from '@renderer/lib/format'
 import { useChatStore } from '@renderer/stores/chat'
 import { useCompactionStore } from '@renderer/stores/compaction'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
@@ -340,11 +341,22 @@ export function GeneralSettings() {
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm">当前会话</p>
-            <p className="mt-0.5 text-xs text-fg-muted">
+            <p
+              className="mt-0.5 text-xs text-fg-muted"
+              title={
+                state
+                  ? `精确值：上下文 ${exactTokens(state.estimatedTokens)} / 触发线 ${exactTokens(
+                      state.limitTokens
+                    )} tokens`
+                  : undefined
+              }
+            >
               {!sessionId
                 ? '还没有会话，先开始一轮对话再压缩'
                 : state
-                  ? `上下文约 ${state.estimatedTokens} tokens · 触发线 ${state.limitTokens}`
+                  ? `上下文约 ${formatTokens(state.estimatedTokens)} tokens · 触发线 ${formatTokens(
+                      state.limitTokens
+                    )}`
                   : '正在读取…'}
             </p>
           </div>

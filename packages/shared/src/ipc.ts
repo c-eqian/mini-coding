@@ -321,7 +321,7 @@ export interface IpcInvokeContract {
   [IpcChannels.appRevealData]: { req: undefined; res: void }
 
   [IpcChannels.agentRun]: { req: AgentRunInput; res: { runId: string } }
-  [IpcChannels.agentAbort]: { req: AgentAbortInput; res: void }
+  [IpcChannels.agentAbort]: { req: AgentAbortInput; res: number }
   [IpcChannels.permissionRespond]: { req: PermissionRespondInput; res: void }
 
   [IpcChannels.modelConfigList]: { req: undefined; res: ModelConfigView[] }

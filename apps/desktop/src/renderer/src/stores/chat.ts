@@ -177,7 +177,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   async openSession(session) {
     // 切换会话时把还在跑的生成停掉，避免事件落到别的会话上
     const draft = get().draft
-    if (draft?.runId) await window.api.agent.abort(draft.runId)
+    if (draft) {
+      await window.api.agent.abort({ runId: draft.runId, sessionId: get().sessionId ?? undefined })
+    }
 
     if (!session) {
       set({
@@ -293,9 +295,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   async stop() {
-    const draft = get().draft
-    if (!draft?.runId) return
-    await window.api.agent.abort(draft.runId)
+    const { draft, sessionId } = get()
+    if (!draft) return
+
+    // 同时给 runId 与会话：runId 过期时按会话兜底，不会点了没反应
+    set({ notice: '已请求停止生成' })
+
+    try {
+      const aborted = await window.api.agent.abort({
+        runId: draft.runId,
+        sessionId: sessionId ?? undefined
+      })
+
+      // 一轮都没中止，说明它早就结束了——把残留的生成状态收掉，别一直显示「生成中」
+      if (aborted === 0) {
+        const messages = await window.api.message.list(sessionId ?? '')
+        useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
+      }
+    } catch (error) {
+      set({ notice: `停止失败：${error instanceof Error ? error.message : String(error)}` })
+    }
   },
 
   async respondPermission(decision, options) {

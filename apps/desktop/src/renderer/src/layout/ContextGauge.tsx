@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { ContextBreakdown } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { exactTokens, formatTokens } from '@renderer/lib/format'
 import { useChatStore } from '@renderer/stores/chat'
 import { refreshContextUsage, useContextStore } from '@renderer/stores/context'
 import { useLayoutStore } from '@renderer/stores/layout'
@@ -23,13 +24,6 @@ const BREAKDOWN_ROWS: { key: keyof ContextBreakdown; label: string }[] = [
   { key: 'history', label: '历史消息' },
   { key: 'tools', label: '工具' }
 ]
-
-/** 数字压缩一下：12.4k / 1.2M */
-function formatTokens(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`
-  return String(value)
-}
 
 /** 占用越高越显眼 */
 function toneOf(percent: number): string {
@@ -117,7 +111,7 @@ export function ContextGauge() {
           </span>
         </span>
 
-        <span className="tabular-nums">
+        <span className="tabular-nums" title={exactTokens(used)}>
           {formatTokens(used)} / {formatTokens(usage.windowTokens)}
         </span>
       </div>

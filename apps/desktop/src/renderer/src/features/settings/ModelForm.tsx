@@ -10,6 +10,7 @@ import type {
 } from '@mini-coding/shared'
 import { DEFAULT_CONTEXT_WINDOW, lookupContextWindow } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { exactTokens, formatTokens } from '@renderer/lib/format'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
 
 type TestState =
@@ -224,7 +225,8 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
               type="number"
               value={contextWindow}
               onChange={(event) => setContextWindow(event.target.value)}
-              placeholder={`留空按模型名推断（${inferredWindow.toLocaleString()}）`}
+              placeholder={`留空按模型名推断（${formatTokens(inferredWindow)}）`}
+              title={`推断值：${exactTokens(inferredWindow)} tokens`}
               className={inputClass}
             />
           </Field>

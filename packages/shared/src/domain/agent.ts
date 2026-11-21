@@ -18,9 +18,16 @@ export const agentRunInputSchema = z.object({
 export type AgentRunInput = z.infer<typeof agentRunInputSchema>
 
 /** 中断一次生成 */
-export const agentAbortInputSchema = z.object({
-  runId: z.string().min(1)
-})
+export const agentAbortInputSchema = z
+  .object({
+    /** 要中止的那一轮 */
+    runId: z.string().min(1).optional(),
+    /** 或者：中止这个会话里所有还在跑的轮次（runId 过期或丢失时的退路） */
+    sessionId: z.string().min(1).optional()
+  })
+  .refine((value) => Boolean(value.runId || value.sessionId), {
+    message: '至少要给出 runId 或 sessionId'
+  })
 
 export type AgentAbortInput = z.infer<typeof agentAbortInputSchema>
 

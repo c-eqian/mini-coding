@@ -3,6 +3,7 @@ import { AlertCircle, Eye, History, RotateCcw, Square, Undo2 } from 'lucide-reac
 import type { Message, ToolStatus } from '@mini-coding/shared'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
+import { exactTokens, formatTokens } from '@renderer/lib/format'
 import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { useChatStore } from '@renderer/stores/chat'
 import { usePreviewStore } from '@renderer/stores/preview'
@@ -145,9 +146,15 @@ export function MessageItem({ message, toolResults, toolProgress, onRewind }: Me
           )}
 
           {message.usage && (
-            <p className="mt-2 text-[11px] text-fg-muted">
-              本次消耗 {message.usage.totalTokens} tokens（输入 {message.usage.promptTokens} / 输出{' '}
-              {message.usage.completionTokens}）
+            <p
+              className="mt-2 text-[11px] text-fg-muted"
+              title={`精确值：本次 ${exactTokens(message.usage.totalTokens)}（输入 ${exactTokens(
+                message.usage.promptTokens
+              )} / 输出 ${exactTokens(message.usage.completionTokens)}）`}
+            >
+              本次消耗 {formatTokens(message.usage.totalTokens)} tokens（输入{' '}
+              {formatTokens(message.usage.promptTokens)} / 输出{' '}
+              {formatTokens(message.usage.completionTokens)}）
             </p>
           )}
 

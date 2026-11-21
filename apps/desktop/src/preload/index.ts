@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IpcChannels,
+  type AgentAbortInput,
   type AgentRunInput,
   type AgentStreamEvent,
   type AppendMessageInput,
@@ -105,7 +106,7 @@ const api = {
 
   agent: {
     run: (input: AgentRunInput) => invoke(IpcChannels.agentRun, input),
-    abort: (runId: string) => invoke(IpcChannels.agentAbort, { runId }),
+    abort: (input: AgentAbortInput) => invoke(IpcChannels.agentAbort, input),
     /** 订阅生成过程中的增量事件，返回取消订阅函数 */
     onEvent: (listener: (event: AgentStreamEvent) => void): (() => void) =>
       subscribe(IpcChannels.agentEvent, listener)

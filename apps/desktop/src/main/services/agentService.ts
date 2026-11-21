@@ -41,17 +41,45 @@ export interface AgentRunHandlers {
   onPermission: (request: PermissionRequest) => void
 }
 
-const activeRuns = new Map<string, AbortController>()
+/** 正在跑的生成；记着会话，方便 runId 对不上时按会话兜底 */
+const activeRuns = new Map<string, { controller: AbortController; sessionId: string }>()
 
-/** 中断指定生成；等待确认中的工具调用一并按拒绝处理 */
-export function abortAgentRun(runId: string): void {
-  activeRuns.get(runId)?.abort()
-  cancelPermissionsForRun(runId)
+/**
+ * 中止生成。
+ * 先按 runId 精确命中（若同时给了会话，还要求这轮属于该会话，避免误伤别的会话）；
+ * 命不中——runId 过期、丢了、或压根没给——再按会话把还在跑的轮次停掉。
+ * 之所以要兜底：界面里的 runId 有可能过期（比如切过会话、重试过），
+ * 只认 runId 的话点了停止会匹配不到任何东西，表现就是「点了没反应」。
+ */
+export function abortAgentRun(input: { runId?: string; sessionId?: string }): number {
+  if (input.runId) {
+    const exact = activeRuns.get(input.runId)
+
+    if (exact && (!input.sessionId || exact.sessionId === input.sessionId)) {
+      exact.controller.abort()
+      cancelPermissionsForRun(input.runId)
+      return 1
+    }
+  }
+
+  if (!input.sessionId) return 0
+
+  let aborted = 0
+
+  for (const [runId, run] of activeRuns) {
+    if (run.sessionId !== input.sessionId) continue
+
+    run.controller.abort()
+    cancelPermissionsForRun(runId)
+    aborted += 1
+  }
+
+  return aborted
 }
 
 /** 退出前终止所有在跑的生成 */
 export function abortAllAgentRuns(): void {
-  for (const runId of activeRuns.keys()) abortAgentRun(runId)
+  for (const runId of activeRuns.keys()) abortAgentRun({ runId })
   activeRuns.clear()
 }
 
@@ -59,7 +87,7 @@ export function abortAllAgentRuns(): void {
 export function startAgentRun(input: AgentRunInput, handlers: AgentRunHandlers): string {
   const runId = randomUUID()
   const controller = new AbortController()
-  activeRuns.set(runId, controller)
+  activeRuns.set(runId, { controller, sessionId: input.sessionId })
 
   void executeRun(runId, input, controller, handlers).finally(() => {
     activeRuns.delete(runId)

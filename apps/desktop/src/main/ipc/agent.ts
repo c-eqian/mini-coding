@@ -40,9 +40,8 @@ export function registerAgentIpc(): void {
     return { runId }
   })
 
-  handle(IpcChannels.agentAbort, (request) => {
-    abortAgentRun(agentAbortInputSchema.parse(request).runId)
-  })
+  // 返回真的中止了几轮：0 表示那一轮早就结束了，界面据此把残留的生成状态收掉
+  handle(IpcChannels.agentAbort, (request) => abortAgentRun(agentAbortInputSchema.parse(request)))
 
   handle(IpcChannels.permissionRespond, async (request) => {
     const input = permissionRespondInputSchema.parse(request)

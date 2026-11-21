@@ -3,6 +3,7 @@ import { BarChart3, Cpu, Download, Loader2 } from 'lucide-react'
 import type { UsageExportFormat, UsageSummary } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { describeError } from '@renderer/lib/errors'
+import { exactTokens, formatTokens } from '@renderer/lib/format'
 
 /** 设置页「用量」tab：按天与按会话统计 token，并可导出对话记录 */
 export function UsageSettings() {
@@ -78,10 +79,26 @@ export function UsageSettings() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
-        <StatCard label="总 tokens" value={totals.totalTokens} />
-        <StatCard label="输入" value={totals.promptTokens} />
-        <StatCard label="输出" value={totals.completionTokens} />
-        <StatCard label="缓存命中" value={totals.cachedTokens} />
+        <StatCard
+          label="总 tokens"
+          value={formatTokens(totals.totalTokens)}
+          title={exactTokens(totals.totalTokens)}
+        />
+        <StatCard
+          label="输入"
+          value={formatTokens(totals.promptTokens)}
+          title={exactTokens(totals.promptTokens)}
+        />
+        <StatCard
+          label="输出"
+          value={formatTokens(totals.completionTokens)}
+          title={exactTokens(totals.completionTokens)}
+        />
+        <StatCard
+          label="缓存命中"
+          value={formatTokens(totals.cachedTokens)}
+          title={exactTokens(totals.cachedTokens)}
+        />
         <StatCard label="命中率" value={`${cacheRate}%`} />
         <StatCard label="消息" value={totals.messages} />
       </div>
@@ -89,7 +106,8 @@ export function UsageSettings() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] leading-relaxed text-fg-muted">
           共 {totals.sessions} 个会话，{totals.measuredTurns} 轮记录了用量。
-          {totals.cacheWriteTokens > 0 && `缓存写入 ${totals.cacheWriteTokens} tokens。`}
+          {totals.cacheWriteTokens > 0 &&
+            `缓存写入 ${formatTokens(totals.cacheWriteTokens)} tokens。`}
           {totals.unreadableTurns > 0 && `（另有 ${totals.unreadableTurns} 条记录读不出来）`}
         </p>
 
@@ -150,9 +168,15 @@ export function UsageSettings() {
                 <tr key={bucket.key} className="border-b border-border/50 text-fg-muted">
                   <td className="py-1">{bucket.label}</td>
                   <td className="py-1 text-right">{bucket.messages}</td>
-                  <td className="py-1 text-right">{bucket.promptTokens}</td>
-                  <td className="py-1 text-right">{bucket.completionTokens}</td>
-                  <td className="py-1 text-right text-fg">{bucket.totalTokens}</td>
+                  <td className="py-1 text-right" title={exactTokens(bucket.promptTokens)}>
+                    {formatTokens(bucket.promptTokens)}
+                  </td>
+                  <td className="py-1 text-right" title={exactTokens(bucket.completionTokens)}>
+                    {formatTokens(bucket.completionTokens)}
+                  </td>
+                  <td className="py-1 text-right text-fg" title={exactTokens(bucket.totalTokens)}>
+                    {formatTokens(bucket.totalTokens)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -176,7 +200,9 @@ export function UsageSettings() {
                   {bucket.label}
                 </span>
                 <span className="shrink-0">{bucket.messages} 条</span>
-                <span className="shrink-0 text-fg">{bucket.totalTokens} tokens</span>
+                <span className="shrink-0 text-fg" title={exactTokens(bucket.totalTokens)}>
+                  {formatTokens(bucket.totalTokens)} tokens
+                </span>
               </li>
             ))}
           </ul>
@@ -199,7 +225,9 @@ export function UsageSettings() {
                   {bucket.label}
                 </span>
                 <span className="shrink-0">{bucket.messages} 条</span>
-                <span className="shrink-0 text-fg">{bucket.totalTokens} tokens</span>
+                <span className="shrink-0 text-fg" title={exactTokens(bucket.totalTokens)}>
+                  {formatTokens(bucket.totalTokens)} tokens
+                </span>
                 <button
                   type="button"
                   aria-label={`导出会话 ${bucket.label}`}
@@ -226,11 +254,13 @@ function withinDays(key: string, days: number): boolean {
   return target >= Date.now() - days * 24 * 60 * 60 * 1000
 }
 
-function StatCard({ label, value }: { label: string; value: number | string }) {
+function StatCard({ label, value, title }: { label: string; value: number | string; title?: string }) {
   return (
     <div className="rounded-card border border-border bg-surface p-2.5">
       <p className="text-[11px] text-fg-muted">{label}</p>
-      <p className="mt-0.5 text-sm">{typeof value === 'number' ? value.toLocaleString() : value}</p>
+      <p className="mt-0.5 text-sm" title={title}>
+        {typeof value === 'number' ? value.toLocaleString() : value}
+      </p>
     </div>
   )
 }
