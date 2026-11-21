@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Ban, Check, ChevronRight, Loader2, ShieldAlert, X, type LucideIcon } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import type { ToolCallStatus } from '@renderer/stores/chat'
-import { describeToolCall, formatToolArgs } from './toolArgs'
+import { describeToolCall, describeToolStats, formatToolArgs } from './toolArgs'
 
 interface StatusMeta {
   icon: LucideIcon
@@ -32,6 +32,12 @@ export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) 
   const meta = STATUS_META[status]
   const Icon = meta.icon
   const { action, target } = describeToolCall(name, args)
+  const stats = describeToolStats(name, args)
+  const statsTitle = stats
+    ? stats.lines !== undefined
+      ? `写入 ${stats.lines} 行`
+      : `新增 ${stats.added ?? 0} 行，删除 ${stats.removed ?? 0} 行`
+    : undefined
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -53,6 +59,18 @@ export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) 
             title={target}
           >
             {target}
+          </span>
+        )}
+        {stats && (
+          <span className="shrink-0 tabular-nums" title={statsTitle}>
+            {stats.lines !== undefined ? (
+              <span className="text-fg-muted">· {stats.lines} 行</span>
+            ) : (
+              <>
+                <span className="text-emerald-400">+{stats.added ?? 0}</span>{' '}
+                <span className="text-red-400">-{stats.removed ?? 0}</span>
+              </>
+            )}
           </span>
         )}
         <span className={cn('ml-auto shrink-0', meta.className)}>{meta.label}</span>
