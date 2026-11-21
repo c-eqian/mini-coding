@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-app/
+# 打包时临时换输出目录（排查问题用）产生的目录，别提交
+dist-*/
 out/
 release/
 *.log

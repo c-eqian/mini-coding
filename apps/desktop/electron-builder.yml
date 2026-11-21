@@ -18,6 +18,11 @@ files:
 # 本地重编需要 Python / MSVC 工具链，因此关掉 electron-builder 的重建
 npmRebuild: false
 
+# 打包后自己用 rcedit 把图标与版本信息写进 exe。
+# 不用 electron-builder 的 signAndEditExecutable：它要解压 winCodeSign，
+# 其中含 macOS 的软链接，没有开发者模式/管理员权限时解压会失败。
+afterPack: scripts/after-pack.cjs
+
 asarUnpack:
   - '**/node_modules/better-sqlite3/**'
 
@@ -29,6 +34,7 @@ win:
   icon: build/icon.png
   # 打开后会把图标与版本信息写进 exe。这一步需要解压 winCodeSign，其中含 macOS 的
   # 软链接，没有开发者模式或管理员权限时解压会失败，本机不具备该权限，因此保持关闭；
+  # exe 自身的图标改由 afterPack 里的 rcedit 处理（见文件上方）。
   # 安装包与快捷方式仍然使用上面指定的图标。
   signAndEditExecutable: false
 
