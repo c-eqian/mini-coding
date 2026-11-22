@@ -11,7 +11,7 @@ import { useProjectStore } from '@renderer/stores/project'
 import { collectArtifacts } from './artifacts'
 import { Markdown } from './Markdown'
 import { ThinkingBlock } from './ThinkingBlock'
-import { ToolCallCard } from './ToolCallCard'
+import { ToolCallGroup } from './ToolCallGroup'
 
 /** 工具调用 id -> 已落库的工具结果消息 */
 export type ToolResultMap = Map<string, Message>
@@ -21,12 +21,20 @@ interface MessageItemProps {
   toolResults: ToolResultMap
   /** callId -> 实时进度，优先于落库状态 */
   toolProgress: Record<string, ToolCallProgress>
+  /** 思考已经并进「本轮过程」块时，这里不再单独渲染 */
+  hideReasoning?: boolean
   /** 从这条用户消息回退；不传则不显示回退入口 */
   onRewind?: (messageId: string) => void
 }
 
 /** 单条已落库的消息；tool 角色的消息会折叠进对应的工具卡片，不单独渲染 */
-export function MessageItem({ message, toolResults, toolProgress, onRewind }: MessageItemProps) {
+export function MessageItem({
+  message,
+  toolResults,
+  toolProgress,
+  hideReasoning = false,
+  onRewind
+}: MessageItemProps) {
   const openPreview = usePreviewStore((state) => state.open)
   const checkpoints = useChatStore((state) => state.checkpoints)
   const rollbackCheckpoint = useChatStore((state) => state.rollbackCheckpoint)
@@ -104,26 +112,28 @@ export function MessageItem({ message, toolResults, toolProgress, onRewind }: Me
   return (
     <div className="group/message flex justify-start">
       <div className="max-w-[92%] min-w-0">
-        {message.reasoning && <ThinkingBlock text={message.reasoning} />}
+        {message.reasoning && !hideReasoning && <ThinkingBlock text={message.reasoning} />}
         <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
           {message.content && <Markdown content={message.content} />}
 
           {message.toolCalls && message.toolCalls.length > 0 && (
-            <div className="mt-2 space-y-1.5">
-              {message.toolCalls.map((call) => {
-                const result = toolResults.get(call.id)
-                return (
-                  <ToolCallCard
-                    key={call.id}
-                    name={call.name}
-                    args={call.arguments}
-                    status={
-                      toolProgress[call.id]?.status ?? result?.toolStatus ?? ('running' as ToolCallStatus)
-                    }
-                    output={toolProgress[call.id]?.output ?? result?.content ?? ''}
-                  />
-                )
-              })}
+            <div className="mt-2">
+              <ToolCallGroup
+                expanded={false}
+                calls={message.toolCalls.map((call) => {
+                  const result = toolResults.get(call.id)
+                  return {
+                    key: call.id,
+                    name: call.name,
+                    args: call.arguments,
+                    status:
+                      toolProgress[call.id]?.status ??
+                      result?.toolStatus ??
+                      ('running' as ToolCallStatus),
+                    output: toolProgress[call.id]?.output ?? result?.content ?? ''
+                  }
+                })}
+              />
             </div>
           )}
 
@@ -185,27 +195,27 @@ export function StreamingMessage({ content, reasoning, calls, onStop }: Streamin
   return (
     <div className="flex justify-start">
       <div className="min-w-0 max-w-[92%]">
-        {reasoning && <ThinkingBlock text={reasoning} streaming />}
+        {(reasoning.length > 0 || calls.length > 0) && (
+          <div className="mb-2">
+            <ToolCallGroup
+              expanded
+              reasoning={reasoning}
+              calls={calls.map((call) => ({
+                key: call.callId,
+                name: call.name,
+                args: call.arguments,
+                status: call.status,
+                output: call.output
+              }))}
+            />
+          </div>
+        )}
 
         <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
           {content ? (
             <Markdown content={content} />
           ) : (
             <p className="text-sm text-fg-muted">正在生成…</p>
-          )}
-
-          {calls.length > 0 && (
-            <div className="mt-2 space-y-1.5">
-              {calls.map((call) => (
-                <ToolCallCard
-                  key={call.callId}
-                  name={call.name}
-                  args={call.arguments}
-                  status={call.status}
-                  output={call.output}
-                />
-              ))}
-            </div>
           )}
 
           <button

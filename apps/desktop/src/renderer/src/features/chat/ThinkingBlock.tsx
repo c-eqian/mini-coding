@@ -9,6 +9,27 @@ interface ThinkingBlockProps {
   streaming?: boolean
 }
 
+/** 思考正文：外框与折叠交给调用方，这里只管内容与自动跟到最新 */
+export function ThinkingBody({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  const bodyRef = useRef<HTMLParagraphElement>(null)
+
+  // 生成中始终看最新一段，否则一直在看开头
+  useEffect(() => {
+    if (!streaming) return
+    const node = bodyRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [streaming, text])
+
+  return (
+    <p
+      ref={bodyRef}
+      className="max-h-64 overflow-y-auto whitespace-pre-wrap px-2.5 py-2 text-xs leading-relaxed text-fg-muted"
+    >
+      {text}
+    </p>
+  )
+}
+
 /**
  * 思考过程折叠块。
  * 生成中默认展开，方便看模型在推什么；这一轮结束后自动收起成一行。

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { MessageSquare } from 'lucide-react'
 import type { Message } from '@mini-coding/shared'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
-import type { ToolCallProgress } from '@renderer/stores/chat'
+import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { LOCAL_MESSAGE_PREFIX } from '@renderer/stores/chat'
 import { MessageItem, StreamingMessage, type ToolResultMap } from './MessageItem'
+import { ToolCallGroup, type ToolCallItem } from './ToolCallGroup'
 
 interface MessageListProps {
   messages: Message[]
@@ -15,6 +16,11 @@ interface MessageListProps {
   onRewind: (messageId: string) => void
   onRestore: () => void
 }
+
+/** 渲染行：普通消息，或一组「只带工具调用」的助手消息 */
+type Row =
+  | { kind: 'message'; message: Message; hideReasoning?: boolean }
+  | { kind: 'ops'; key: string; messages: Message[]; extraReasoning?: string }
 
 /** 消息流：生成中固定在底部，容器在新内容到达时自动跟随 */
 export function MessageList({
@@ -52,6 +58,59 @@ export function MessageList({
     [messages]
   )
 
+  // 一次任务会拆成多条「只有工具调用」的助手消息，这里把连续的并成一组，
+  // 免得界面上出现一串「1 项操作」。
+  const rows = useMemo<Row[]>(() => {
+    const list: Row[] = []
+    let group: Message[] = []
+
+    const flush = (): void => {
+      if (group.length === 0) return
+      list.push({ kind: 'ops', key: `ops-${group[0].id}`, messages: group })
+      group = []
+    }
+
+    for (const message of visible) {
+      const opsOnly =
+        message.role === 'assistant' &&
+        (message.toolCalls?.length ?? 0) > 0 &&
+        message.content.trim().length === 0
+
+      if (opsOnly) {
+        group.push(message)
+        continue
+      }
+
+      flush()
+      list.push({ kind: 'message', message })
+    }
+
+    flush()
+
+    // 最终的正文消息如果带思考，把它并进上一组「本轮过程」——同一轮的思考不该分成两块
+    for (let index = 0; index < list.length; index += 1) {
+      const row = list[index]
+      const next = list[index + 1]
+      if (row.kind !== 'ops' || !next || next.kind !== 'message') continue
+      if (next.message.role !== 'assistant') continue
+
+      const reasoning = next.message.reasoning?.trim()
+      if (!reasoning) continue
+
+      row.extraReasoning = reasoning
+      next.hideReasoning = true
+    }
+
+    return list
+  }, [visible])
+
+  // 只有「当前这一轮」的操作组跟随生成状态：生成中展开，结束后收起
+  const streaming = draft !== null
+  const lastOpsKey = rows.reduce<string | null>(
+    (last, row) => (row.kind === 'ops' ? row.key : last),
+    null
+  )
+
   if (loading && visible.length === 0) {
     return <div className="min-h-0 flex-1" />
   }
@@ -71,16 +130,28 @@ export function MessageList({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
-        {visible.map((message) => (
-          <MessageItem
-            key={message.id}
-            message={message}
-            toolResults={toolResults}
-            toolProgress={toolProgress}
-            // 还没落库的占位消息没有真实 id，回退无从下手
-            onRewind={message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
-          />
-        ))}
+        {rows.map((row) =>
+          row.kind === 'message' ? (
+            <MessageItem
+              key={row.message.id}
+              message={row.message}
+              toolResults={toolResults}
+              toolProgress={toolProgress}
+              hideReasoning={row.hideReasoning}
+              // 还没落库的占位消息没有真实 id，回退无从下手
+              onRewind={row.message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
+            />
+          ) : (
+            <OpsRow
+              key={row.key}
+              messages={row.messages}
+              extraReasoning={row.extraReasoning}
+              toolResults={toolResults}
+              toolProgress={toolProgress}
+              expanded={streaming && row.key === lastOpsKey}
+            />
+          )
+        )}
 
         {draft && (
           <StreamingMessage
@@ -110,4 +181,42 @@ export function MessageList({
       </div>
     </div>
   )
+}
+
+/** 把若干条「只有工具调用」的消息合成一组操作；生成本轮展开，结束后收起 */
+function OpsRow({
+  messages,
+  extraReasoning,
+  toolResults,
+  toolProgress,
+  expanded
+}: {
+  messages: Message[]
+  extraReasoning?: string
+  toolResults: ToolResultMap
+  toolProgress: Record<string, ToolCallProgress>
+  expanded: boolean
+}) {
+  const calls: ToolCallItem[] = []
+  const reasoning: string[] = []
+
+  for (const message of messages) {
+    if (message.reasoning?.trim()) reasoning.push(message.reasoning.trim())
+
+    for (const call of message.toolCalls ?? []) {
+      const result = toolResults.get(call.id)
+      calls.push({
+        key: call.id,
+        name: call.name,
+        args: call.arguments,
+        status:
+          toolProgress[call.id]?.status ?? result?.toolStatus ?? ('running' as ToolCallStatus),
+        output: toolProgress[call.id]?.output ?? result?.content ?? ''
+      })
+    }
+  }
+
+  if (extraReasoning) reasoning.push(extraReasoning)
+
+  return <ToolCallGroup expanded={expanded} calls={calls} reasoning={reasoning.join('\n\n')} />
 }
