@@ -6,6 +6,7 @@ import {
   IpcChannels,
   mcpSettingsSchema,
   permissionRespondInputSchema,
+  permissionSettingSchema,
   webToolsSettingSchema
 } from '@mini-coding/shared'
 import { abortAgentRun, startAgentRun } from '../services/agentService'
@@ -16,7 +17,11 @@ import {
   saveEditPreviewSetting
 } from '../services/editPreviewService'
 import { getWebToolsSetting, saveWebToolsSetting } from '../services/webService'
-import { resolvePermission } from '../services/permissionService'
+import {
+  getPermissionSetting,
+  resolvePermission,
+  savePermissionSetting
+} from '../services/permissionService'
 import { handle } from './handle'
 
 /** 注册 Agent 相关的 IPC 处理器 */
@@ -52,6 +57,12 @@ export function registerAgentIpc(): void {
   handle(IpcChannels.editPreviewGet, () => getEditPreviewSetting())
 
   handle(IpcChannels.editPreviewSave, (request) => saveEditPreviewSetting(editPreviewSettingSchema.parse(request)))
+
+  handle(IpcChannels.permissionGet, () => getPermissionSetting())
+
+  handle(IpcChannels.permissionSave, (request) =>
+    savePermissionSetting(permissionSettingSchema.parse(request))
+  )
 
   handle(IpcChannels.webGet, () => getWebToolsSetting())
 

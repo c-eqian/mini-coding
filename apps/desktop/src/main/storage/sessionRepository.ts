@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto'
 import type {
   CreateSessionInput,
   ListSessionInput,
+  PermissionMode,
   Session,
-  SetSessionModelInput
+  SetSessionModelInput,
+  SetSessionPermissionModeInput
 } from '@mini-coding/shared'
 import { getDatabase } from './database'
 
@@ -13,6 +15,7 @@ interface SessionRow {
   title: string
   model_config_id: string | null
   model: string | null
+  permission_mode: string | null
   created_at: number
   updated_at: number
 }
@@ -24,6 +27,8 @@ function toSession(row: SessionRow): Session {
     title: row.title,
     modelConfigId: row.model_config_id,
     model: row.model,
+    // 老数据没有这一列的值，交给上层按通用里的默认值补
+    permissionMode: (row.permission_mode as PermissionMode | null) ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -73,6 +78,8 @@ export function createSession(input: CreateSessionInput): Session {
     title: input.title ?? '新会话',
     modelConfigId: input.modelConfigId ?? null,
     model: input.model ?? null,
+    // 建成什么样就定下来，之后再改通用里的默认值不影响已有会话
+    permissionMode: input.permissionMode ?? null,
     createdAt: now,
     updatedAt: now
   }
@@ -80,8 +87,8 @@ export function createSession(input: CreateSessionInput): Session {
   getDatabase()
     .prepare(
       `INSERT INTO sessions
-         (id, project_id, title, model_config_id, model, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+         (id, project_id, title, model_config_id, model, permission_mode, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       session.id,
@@ -89,6 +96,7 @@ export function createSession(input: CreateSessionInput): Session {
       session.title,
       session.modelConfigId,
       session.model,
+      session.permissionMode ?? null,
       session.createdAt,
       session.updatedAt
     )
@@ -101,6 +109,19 @@ export function setSessionModel(input: SetSessionModelInput): Session {
   getDatabase()
     .prepare('UPDATE sessions SET model_config_id = ?, model = ?, updated_at = ? WHERE id = ?')
     .run(input.modelConfigId, input.model, Date.now(), input.id)
+
+  const session = findSession(input.id)
+  if (!session) {
+    throw new Error(`会话不存在：${input.id}`)
+  }
+  return session
+}
+
+/** 记住会话的权限模式，供下次打开时恢复 */
+export function setSessionPermissionMode(input: SetSessionPermissionModeInput): Session {
+  getDatabase()
+    .prepare('UPDATE sessions SET permission_mode = ?, updated_at = ? WHERE id = ?')
+    .run(input.mode, Date.now(), input.id)
 
   const session = findSession(input.id)
   if (!session) {

@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { Loader2, Minimize2, Zap } from 'lucide-react'
+import { Check, Loader2, Minimize2, Zap } from 'lucide-react'
+import { PERMISSION_MODES, type PermissionMode } from '@mini-coding/shared'
 import type {
   CompactionSettings,
   DataDirState,
@@ -86,6 +87,9 @@ export function GeneralSettings() {
   /** 编辑前预览：打开后写文件会先给 diff，由用户逐块决定 */
   const [editPreview, setEditPreview] = useState(false)
 
+  /** 新会话默认的权限模式；已经存在的会话各记各的 */
+  const [defaultPermissionMode, setDefaultPermissionMode] = useState<PermissionMode>('ask')
+
   /** 联网工具：默认关闭，检索后端由用户自己填 */
   const [webSetting, setWebSetting] = useState<WebToolsSetting>({ enabled: false, searchUrl: '' })
   const [webUrlDraft, setWebUrlDraft] = useState('')
@@ -108,7 +112,13 @@ export function GeneralSettings() {
     void window.api.mcp.get().then((settings) => setMcpServers(settings.servers))
     void window.api.mcp.reload().then(setMcpStatuses)
     void window.api.dataDir.get().then(setDataDir)
+    void window.api.permission.get().then((setting) => setDefaultPermissionMode(setting.defaultMode))
   }, [])
+
+  async function updatePermissionMode(mode: PermissionMode): Promise<void> {
+    const setting = await window.api.permission.save({ defaultMode: mode })
+    setDefaultPermissionMode(setting.defaultMode)
+  }
 
   async function updateEditPreview(enabled: boolean): Promise<void> {
     const setting = await window.api.editPreview.save({ enabled })
@@ -497,11 +507,60 @@ export function GeneralSettings() {
       </section>
 
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+        <div className="min-w-0">
+          <p className="text-sm">新会话默认权限模式</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            已经存在的会话各记各的，不受这里影响；对话底栏可以随时切换当前会话的模式。
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          {PERMISSION_MODES.map((item) => {
+            const active = item.id === defaultPermissionMode
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => void updatePermissionMode(item.id)}
+                className={cn(
+                  'flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors',
+                  active
+                    ? 'border-primary/40 bg-primary/10'
+                    : 'border-transparent hover:bg-surface-hover'
+                )}
+              >
+                <Check
+                  size={11}
+                  className={cn('mt-1 shrink-0', active ? 'opacity-100 text-primary' : 'opacity-0')}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className={cn('block text-xs', active ? 'text-fg' : 'text-fg-muted')}>
+                    {item.label}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-fg-muted/80">
+                    {item.description}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        <p className="text-[11px] text-fg-muted">
+          「完全访问」不再弹任何确认框，工具动手前的自动快照照旧保留，仍可回退。
+        </p>
+      </section>
+
+      <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm">编辑前预览</p>
             <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
               写文件前先看 diff，可以只接受其中几处。
+            </p>
+            <p className="mt-0.5 text-[11px] text-fg-muted/80">
+              只在会话处于「请求审批」时生效，其他模式下文件直接写入。
             </p>
           </div>
 

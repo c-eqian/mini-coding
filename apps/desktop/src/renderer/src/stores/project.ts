@@ -113,6 +113,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       projectId: get().activeProjectId,
       modelConfigId: useChatStore.getState().modelConfigId,
       model: useChatStore.getState().model,
+      // 建会话时带上当前的权限模式，切换过模式后新会话不会再退回默认值
+      permissionMode: useChatStore.getState().permissionMode,
       title: titleHint ? toSessionTitle(titleHint) : '新会话'
     })
 

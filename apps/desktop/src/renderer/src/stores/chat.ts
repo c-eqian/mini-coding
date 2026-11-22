@@ -3,6 +3,7 @@ import type {
   AgentStreamEvent,
   Message,
   PermissionDecision,
+  PermissionMode,
   PermissionRequest,
   Session,
   SnapshotView
@@ -50,6 +51,10 @@ interface ChatState {
   toolProgress: Record<string, ToolCallProgress>
   /** 等待用户确认的工具调用 */
   permission: PermissionRequest | null
+  /** 本会话的权限模式，生成过程中也能切，切完立刻生效 */
+  permissionMode: PermissionMode
+  /** 通用里配的「新会话默认模式」，没有会话时界面显示它 */
+  defaultPermissionMode: PermissionMode
   /** 与错误无关的轻提示，例如跑满了工具调用步数 */
   notice: string | null
   /** 当前会话的磁盘检查点，界面据此在消息上挂回退入口 */
@@ -65,6 +70,7 @@ interface ChatState {
   setSessionTitle: (title: string) => void
   /** 切换当前模型，若已有会话则一并记住 */
   setModel: (modelConfigId: string, model: string) => Promise<void>
+  setPermissionMode: (mode: PermissionMode) => Promise<void>
   send: (prompt: string, skillIds?: string[]) => Promise<void>
   /** 复用历史里最后一条用户消息重新生成 */
   retry: () => Promise<void>
@@ -147,6 +153,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   draft: null,
   toolProgress: {},
   permission: null,
+  permissionMode: 'ask',
+  defaultPermissionMode: 'ask',
   notice: null,
   checkpoints: [],
   loading: false,
@@ -168,10 +176,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
         })
       })
     })
+    const offCancelled = window.api.permission.onCancelled(({ requestId }) => {
+      // 宿主按新权限把这一条自动放行了，框就不该继续留在屏幕上
+      const current = useChatStore.getState().permission
+      if (current && current.requestId === requestId) useChatStore.setState({ permission: null })
+    })
     unsubscribe = () => {
       offStream()
       offPermission()
+      offCancelled()
     }
+
+    // 没有会话时界面也要显示一个默认模式，趁启动读一次
+    void window.api.permission.get().then((setting) => {
+      useChatStore.setState({ defaultPermissionMode: setting.defaultMode })
+    })
   },
 
   async openSession(session) {
@@ -206,6 +225,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         sessionTitle: session.title,
         modelConfigId: session.modelConfigId ?? get().modelConfigId,
         model: session.model ?? get().model,
+        // 老会话没存过模式，按通用里的默认值显示
+        permissionMode: session.permissionMode ?? get().defaultPermissionMode,
         messages,
         draft: null,
         permission: null,
@@ -251,6 +272,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // 有会话时把选择记下来，重开应用还能接着用
     const sessionId = get().sessionId
     if (sessionId) await window.api.session.setModel({ id: sessionId, modelConfigId, model })
+  },
+
+  async setPermissionMode(mode) {
+    // 先生效再落库：生成中切换要马上起作用，不必等 IPC 回来
+    set({ permissionMode: mode })
+
+    const sessionId = get().sessionId
+    if (sessionId) await window.api.session.setPermissionMode({ id: sessionId, mode })
   },
 
   async send(prompt, skillIds = []) {

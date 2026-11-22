@@ -16,6 +16,7 @@ import {
   type SlashEntry
 } from './commands'
 import { FileMenu } from './FileMenu'
+import { PermissionModeSwitcher, cyclePermissionMode } from './PermissionModeSwitcher'
 import { SlashMenu } from './SlashMenu'
 
 interface ComposerProps {
@@ -34,6 +35,8 @@ const FILE_SEARCH_DEBOUNCE_MS = 80
 /** 输入区：Enter 发送，Shift + Enter 换行；以 / 开头时打开命令与技能面板 */
 export function Composer({ disabled, streaming, placeholder, onSend, onStop }: ComposerProps) {
   const sessionId = useChatStore((state) => state.sessionId)
+  const permissionMode = useChatStore((state) => state.permissionMode)
+  const setPermissionMode = useChatStore((state) => state.setPermissionMode)
 
   const [value, setValue] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -400,6 +403,13 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
       }
     }
 
+    // Shift + Tab 循环切权限模式：生成中也能随时切，不必先停
+    if (event.key === 'Tab' && event.shiftKey) {
+      event.preventDefault()
+      void setPermissionMode(cyclePermissionMode(permissionMode))
+      return
+    }
+
     if (event.key !== 'Enter' || event.shiftKey) return
     event.preventDefault()
     submit()
@@ -475,38 +485,42 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
             className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-fg-muted disabled:cursor-not-allowed"
           />
 
-          <div className="mt-2 flex items-center justify-between">
-            <button
-              type="button"
-              aria-label="命令面板"
-              title="输入 / 查看可用命令与技能"
-              onClick={() =>
-                setValue((current) => (current.trim() ? `${current.replace(/\s+$/, '')} /` : '/'))
-              }
-              className={cn(
-                'grid h-7 w-7 place-items-center rounded-md font-mono text-sm transition-colors',
-                slashOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
-              )}
-            >
-              /
-            </button>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <button
+                type="button"
+                aria-label="命令面板"
+                title="输入 / 查看可用命令与技能"
+                onClick={() =>
+                  setValue((current) => (current.trim() ? `${current.replace(/\s+$/, '')} /` : '/'))
+                }
+                className={cn(
+                  'grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-sm transition-colors',
+                  slashOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
+                )}
+              >
+                /
+              </button>
 
-            <button
-              type="button"
-              aria-label="文件引用"
-              title="输入 @ 引用工作区文件"
-              onClick={() => {
-                setDismissed(false)
-                setValue((current) => `${current}@`)
-                areaRef.current?.focus()
-              }}
-              className={cn(
-                'grid h-7 w-7 place-items-center rounded-md font-mono text-sm transition-colors',
-                fileOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
-              )}
-            >
-              @
-            </button>
+              <button
+                type="button"
+                aria-label="文件引用"
+                title="输入 @ 引用工作区文件"
+                onClick={() => {
+                  setDismissed(false)
+                  setValue((current) => `${current}@`)
+                  areaRef.current?.focus()
+                }}
+                className={cn(
+                  'grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-sm transition-colors',
+                  fileOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
+                )}
+              >
+                @
+              </button>
+
+              <PermissionModeSwitcher />
+            </div>
 
             <div className="flex items-center gap-1">
               <button

@@ -27,6 +27,7 @@ import {
   type MemorySaveInput,
   type PermissionRequest,
   type PermissionRespondInput,
+  type PermissionSetting,
   type PreviewFileInput,
   type QuickSettings,
   type QuickSubmitInput,
@@ -34,6 +35,7 @@ import {
   type SaveModelConfigInput,
   type SetPluginEnabledInput,
   type SetSessionModelInput,
+  type SetSessionPermissionModeInput,
   type SetSkillEnabledInput,
   type SkillIdInput,
   type SkillListInput,
@@ -91,6 +93,9 @@ const api = {
     create: (input: CreateSessionInput = {}) => invoke(IpcChannels.sessionCreate, input),
     rename: (id: string, title: string) => invoke(IpcChannels.sessionRename, { id, title }),
     setModel: (input: SetSessionModelInput) => invoke(IpcChannels.sessionSetModel, input),
+    /** 会话的权限模式，生成过程中随时可切 */
+    setPermissionMode: (input: SetSessionPermissionModeInput) =>
+      invoke(IpcChannels.sessionSetPermissionMode, input),
     remove: (id: string) => invoke(IpcChannels.sessionRemove, { id }),
     /** 从某条消息回退，之后的消息被隐藏 */
     rewind: (sessionId: string, messageId: string) =>
@@ -116,7 +121,13 @@ const api = {
     respond: (input: PermissionRespondInput) => invoke(IpcChannels.permissionRespond, input),
     /** 订阅工具确认请求，返回取消订阅函数 */
     onRequest: (listener: (request: PermissionRequest) => void): (() => void) =>
-      subscribe(IpcChannels.permissionRequest, listener)
+      subscribe(IpcChannels.permissionRequest, listener),
+    /** 宿主按新权限自动放行了某个确认，界面据此收框 */
+    onCancelled: (listener: (payload: { requestId: string }) => void): (() => void) =>
+      subscribe(IpcChannels.permissionCancelled, listener),
+    /** 新会话默认使用的权限模式 */
+    get: () => invoke(IpcChannels.permissionGet, undefined),
+    save: (input: PermissionSetting) => invoke(IpcChannels.permissionSave, input)
   },
 
   file: {

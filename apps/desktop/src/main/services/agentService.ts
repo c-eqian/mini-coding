@@ -27,7 +27,7 @@ import { createWebSearchRunner } from './webService'
 import { beginCheckpoint, captureFile, finishCheckpoint, noteOpaque } from './snapshotService'
 import { invalidateWorkspaceIndex } from './workspaceService'
 import { captureMemoryFromTurn } from './memoryService'
-import { cancelPermissionsForRun, createPermissionGate } from './permissionService'
+import { cancelPermissionsForRun, createPermissionGate, getSessionMode, PLAN_MODE_NOTE } from './permissionService'
 import { getPluginToolDefinitions } from './pluginRuntime'
 
 /** 文本与思考增量的合并间隔，避免逐字触发高频 IPC 事件 */
@@ -140,12 +140,16 @@ async function executeRun(
   // 依赖宿主能力的工具（联网等）在没开对应能力时直接不注册，免得模型白试一次
   const web = createWebSearchRunner()
   const capabilities = new Set<string>(web ? ['web'] : [])
+  const permissionMode = getSessionMode(session.id)
   const availableTools = [
     ...BUILTIN_TOOLS,
     ...getPluginToolDefinitions(),
     // 已连接的 MCP 工具走同一套注册表，因此权限、快照、子任务都自动一致
     ...getMcpToolDefinitions()
-  ].filter((tool) => !tool.capability || capabilities.has(tool.capability))
+  ]
+    .filter((tool) => !tool.capability || capabilities.has(tool.capability))
+    // 计划模式只给只读工具：模型调不到写与执行，子智能体拿的也是这一份
+    .filter((tool) => permissionMode !== 'plan' || tool.risk === 'read')
   const tools = createToolRegistry(availableTools)
 
   // 子智能体跟主对话用同一个模型
@@ -166,7 +170,14 @@ async function executeRun(
     toolTokens: estimateTokens(JSON.stringify(tools.specs))
   })
   const messages: ChatMessage[] = [
-    { role: 'system', content: context.systemPrompt },
+    {
+      role: 'system',
+      // 计划模式只给只读工具，再明确说一句「先给方案」，免得它反复试探
+      content:
+        permissionMode === 'plan'
+          ? `${context.systemPrompt}\n\n${PLAN_MODE_NOTE}`
+          : context.systemPrompt
+    },
     ...context.chatMessages
   ]
 
@@ -219,10 +230,11 @@ async function executeRun(
 
       const definition = tools.get(prompt.call.name)
 
-      // 打开「编辑前预览」时先算出 diff，由用户在确认框里逐块决定
-      const preview = getEditPreviewSetting().enabled
-        ? await planEditPreview(prompt.call, project?.path ?? null)
-        : null
+      // 「编辑前预览」只在请求审批下有地方显示：其他模式直接执行，没有框可以逐块选
+      const preview =
+        getEditPreviewSetting().enabled && getSessionMode(session.id) === 'ask'
+          ? await planEditPreview(prompt.call, project?.path ?? null)
+          : null
 
       if (preview) {
         const { absolutePath, applyPartial } = preview

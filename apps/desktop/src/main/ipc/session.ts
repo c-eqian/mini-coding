@@ -6,16 +6,23 @@ import {
   renameSessionInputSchema,
   restoreSessionInputSchema,
   rewindSessionInputSchema,
-  setSessionModelInputSchema
+  setSessionModelInputSchema,
+  setSessionPermissionModeInputSchema
 } from '@mini-coding/shared'
 import {
   createSession,
   listSessions,
   removeSession,
   renameSession,
-  setSessionModel
+  setSessionModel,
+  setSessionPermissionMode
 } from '../storage/sessionRepository'
-import { clearPermissionGrants } from '../services/permissionService'
+import {
+  clearPermissionGrants,
+  clearSessionMode,
+  getPermissionSetting,
+  setSessionMode
+} from '../services/permissionService'
 import { killShellsForSession } from '../services/shellService'
 import { restoreSession, rewindSession } from '../services/rewindService'
 import { handle } from './handle'
@@ -24,9 +31,11 @@ import { handle } from './handle'
 export function registerSessionIpc(): void {
   handle(IpcChannels.sessionList, (request) => listSessions(listSessionInputSchema.parse(request)))
 
-  handle(IpcChannels.sessionCreate, (request) =>
-    createSession(createSessionInputSchema.parse(request))
-  )
+  handle(IpcChannels.sessionCreate, (request) => {
+    const input = createSessionInputSchema.parse(request)
+    // 新会话按通用里的默认权限模式建，之后它自己记着
+    return createSession({ ...input, permissionMode: input.permissionMode ?? getPermissionSetting().defaultMode })
+  })
 
   handle(IpcChannels.sessionRename, (request) => {
     const payload = renameSessionInputSchema.parse(request)
@@ -37,11 +46,27 @@ export function registerSessionIpc(): void {
     setSessionModel(setSessionModelInputSchema.parse(request))
   )
 
+  handle(IpcChannels.sessionSetPermissionMode, (request, event) => {
+    const payload = setSessionPermissionModeInputSchema.parse(request)
+    const released = setSessionMode(payload.id, payload.mode)
+
+    // 新权限直接放行了正在等的确认框，让界面把这些框收掉
+    if (!event.sender.isDestroyed()) {
+      for (const requestId of released) {
+        event.sender.send(IpcChannels.permissionCancelled, { requestId })
+      }
+    }
+
+    const session = setSessionPermissionMode(payload)
+    return session
+  })
+
   handle(IpcChannels.sessionRemove, (request) => {
     const { id } = idInputSchema.parse(request)
     removeSession(id)
-    // 会话没了，它的工具授权与常驻进程也一并清掉
+    // 会话没了，它的工具授权、权限模式与常驻进程也一并清掉
     clearPermissionGrants(id)
+    clearSessionMode(id)
     killShellsForSession(id)
   })
 

@@ -1,13 +1,30 @@
 import { randomUUID } from 'node:crypto'
-import type { GrantScope, PermissionDecision, PermissionRequest } from '@mini-coding/shared'
+import {
+  defaultPermissionSetting,
+  permissionSettingSchema
+} from '@mini-coding/shared'
+import type {
+  GrantScope,
+  PermissionDecision,
+  PermissionMode,
+  PermissionRequest,
+  PermissionSetting,
+  ToolRisk
+} from '@mini-coding/shared'
 import type { PermissionOutcome } from '@mini-coding/agent-core'
 import type { EditPreviewPlan } from './editPreviewService'
 import { readPreference, removePreference, writePreference } from '../storage/preferencesRepository'
+import { findSession, setSessionPermissionMode } from '../storage/sessionRepository'
+
+/** 计划模式下走到闸门时的说明：正常情况下写类工具压根没注册，只有本轮中途切进来才会用到 */
+export const PLAN_MODE_NOTE =
+  '当前是计划模式：只能读取与检索，不能修改文件或执行命令。请先给出方案（改哪些文件、怎么改、有什么风险），等用户确认后再动手。'
 
 interface PendingPermission {
   runId: string
   sessionId: string
   toolName: string
+  risk: ToolRisk
   /** 用户只接受其中几块时由它落盘 */
   applyPartial?: (accepted: number[]) => Promise<string>
   resolve: (outcome: PermissionOutcome) => void
@@ -83,6 +100,72 @@ export function clearPermissionGrants(sessionId: string): void {
   removePreference(grantsKey(sessionId))
 }
 
+const PERMISSION_SETTINGS_KEY = 'permission.settings'
+
+/** 新会话使用的默认权限模式 */
+export function getPermissionSetting(): PermissionSetting {
+  const parsed = permissionSettingSchema.safeParse(readPreference<unknown>(PERMISSION_SETTINGS_KEY))
+  return parsed.success ? parsed.data : defaultPermissionSetting()
+}
+
+export function savePermissionSetting(input: PermissionSetting): PermissionSetting {
+  const setting = permissionSettingSchema.parse(input)
+  writePreference(PERMISSION_SETTINGS_KEY, setting)
+  return setting
+}
+
+/**
+ * 会话当前权限模式。
+ * 运行时为准（生成中切换立即生效），落库只为重启后恢复；
+ * 老会话没有存过值，按通用里的默认值算。
+ */
+const sessionModes = new Map<string, PermissionMode>()
+
+export function getSessionMode(sessionId: string): PermissionMode {
+  const cached = sessionModes.get(sessionId)
+  if (cached) return cached
+
+  const mode = findSession(sessionId)?.permissionMode ?? getPermissionSetting().defaultMode
+  sessionModes.set(sessionId, mode)
+  return mode
+}
+
+/** 会话被删除时清掉它的运行时模式 */
+export function clearSessionMode(sessionId: string): void {
+  sessionModes.delete(sessionId)
+}
+
+/** 这个模式下，这一类工具不必询问就能直接执行 */
+function modeAllows(mode: PermissionMode, risk: ToolRisk): boolean {
+  if (mode === 'full') return true
+  if (mode === 'auto-edit') return risk === 'write'
+  // 读类工具本来就不进闸门；计划模式剩下的写/执行一律不放行
+  return false
+}
+
+/**
+ * 切换会话的权限模式：立即生效 + 落库，
+ * 并把该会话里「新权限本来就允许」的待确认请求就地放行（不完全靠用户手动点）。
+ * 返回被自动放行的 requestId，界面据此把确认框收掉。
+ */
+export function setSessionMode(sessionId: string, mode: PermissionMode): string[] {
+  sessionModes.set(sessionId, mode)
+  setSessionPermissionMode({ id: sessionId, mode })
+
+  const released: string[] = []
+
+  for (const [requestId, entry] of pending) {
+    if (entry.sessionId !== sessionId) continue
+    if (!modeAllows(mode, entry.risk)) continue
+
+    pending.delete(requestId)
+    entry.resolve({ allowed: true })
+    released.push(requestId)
+  }
+
+  return released
+}
+
 export interface PermissionGate {
   /**
    * preview 为空表示这次不给逐块选择，只做放行 / 拒绝；
@@ -108,6 +191,17 @@ export function createPermissionGate(
         return { allowed: true }
       }
 
+      // 会话权限模式：每次请求都重新读，生成过程中切换立即生效
+      const mode = getSessionMode(input.sessionId)
+
+      if (modeAllows(mode, input.risk)) {
+        return { allowed: true }
+      }
+
+      if (mode === 'plan') {
+        return { allowed: false, note: PLAN_MODE_NOTE }
+      }
+
       const requestId = randomUUID()
 
       return new Promise<PermissionOutcome>((resolve) => {
@@ -115,6 +209,7 @@ export function createPermissionGate(
           runId,
           sessionId: input.sessionId,
           toolName: input.call.name,
+          risk: input.risk,
           applyPartial: options.preview?.applyPartial,
           resolve
         })

@@ -114,6 +114,11 @@ const migrations: Migration[] = [
     // 上下文窗口大小，用于算上下文占用；为空表示按模型名推断
     version: 6,
     statements: [`ALTER TABLE model_configs ADD COLUMN context_window INTEGER`]
+  },
+  {
+    // 每个会话记住自己的权限模式；老会话留空，读的时候按通用里的默认值补
+    version: 7,
+    statements: [`ALTER TABLE sessions ADD COLUMN permission_mode TEXT`]
   }
 ]
 

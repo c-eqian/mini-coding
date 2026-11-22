@@ -48,6 +48,7 @@ import type {
   ModelListResult,
   PermissionRequest,
   PermissionRespondInput,
+  PermissionSetting,
   PickedDirectory,
   PickedFile,
   PluginCommandResult,
@@ -68,6 +69,7 @@ import type {
   Session,
   SetPluginEnabledInput,
   SetSessionModelInput,
+  SetSessionPermissionModeInput,
   SetSkillEnabledInput,
   SkillIdInput,
   SkillImportResult,
@@ -104,6 +106,8 @@ export const IpcChannels = {
   windowMaximizedChanged: 'window:maximized-changed',
   agentEvent: 'agent:event',
   permissionRequest: 'permission:request',
+  /** 宿主按新的权限模式自动放行了某个确认，界面据此把确认框收掉 */
+  permissionCancelled: 'permission:cancelled',
   updateState: 'update:state',
 
   // Agent
@@ -122,6 +126,7 @@ export const IpcChannels = {
   sessionCreate: 'session:create',
   sessionRename: 'session:rename',
   sessionSetModel: 'session:set-model',
+  sessionSetPermissionMode: 'session:set-permission-mode',
   sessionRemove: 'session:remove',
 
   // 消息
@@ -150,6 +155,10 @@ export const IpcChannels = {
   // 编辑前预览
   editPreviewGet: 'edit-preview:get',
   editPreviewSave: 'edit-preview:save',
+
+  // 权限模式（新会话的默认值）
+  permissionGet: 'permission:get',
+  permissionSave: 'permission:save',
 
   // 联网工具
   webGet: 'web-tools:get',
@@ -264,6 +273,7 @@ export interface IpcInvokeContract {
   [IpcChannels.sessionCreate]: { req: CreateSessionInput; res: Session }
   [IpcChannels.sessionRename]: { req: RenameSessionInput; res: Session }
   [IpcChannels.sessionSetModel]: { req: SetSessionModelInput; res: Session }
+  [IpcChannels.sessionSetPermissionMode]: { req: SetSessionPermissionModeInput; res: Session }
   [IpcChannels.sessionRemove]: { req: IdInput; res: void }
 
   [IpcChannels.messageList]: { req: ListMessageInput; res: Message[] }
@@ -283,6 +293,8 @@ export interface IpcInvokeContract {
   [IpcChannels.snapshotRollback]: { req: SnapshotRollbackInput; res: SnapshotRollbackResult }
   [IpcChannels.editPreviewGet]: { req: undefined; res: EditPreviewSetting }
   [IpcChannels.editPreviewSave]: { req: EditPreviewSetting; res: EditPreviewSetting }
+  [IpcChannels.permissionGet]: { req: undefined; res: PermissionSetting }
+  [IpcChannels.permissionSave]: { req: PermissionSetting; res: PermissionSetting }
   [IpcChannels.webGet]: { req: undefined; res: WebToolsSetting }
   [IpcChannels.webSave]: { req: WebToolsSetting; res: WebToolsSetting }
   [IpcChannels.attachmentSave]: { req: AttachmentSaveInput; res: AttachmentSaveResult }
@@ -380,6 +392,7 @@ export interface IpcEventContract {
   [IpcChannels.windowMaximizedChanged]: boolean
   [IpcChannels.agentEvent]: AgentStreamEvent
   [IpcChannels.permissionRequest]: PermissionRequest
+  [IpcChannels.permissionCancelled]: { requestId: string }
   [IpcChannels.updateState]: UpdateState
   // 迷你输入框提交的内容转发给主窗口，由它按当前会话发起生成
   [IpcChannels.quickSubmit]: { prompt: string }
