@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/c-eqian/mini-coding/compare/v1.1.0...v1.2.0) (2026-11-28)
+
+### Bug Fixes
+
+* **ci:** 打包时提供 GH_TOKEN，避免 github provider 构造失败 ([9fe3dc6](https://github.com/c-eqian/mini-coding/commit/9fe3dc65b37a01ac37bbe6c36a475568ea554963))
+
 ## [1.1.0](https://github.com/c-eqian/mini-coding/compare/v1.0.0...v1.1.0) (2026-11-28)
 
 ### Features
