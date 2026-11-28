@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { AlertCircle, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
 import type { FilePreview } from '@mini-coding/shared'
@@ -42,25 +43,40 @@ export function PreviewPanel() {
     }
   }, [path, root])
 
-  /** 拖左边缘：往左拖变宽 */
+  /**
+   * 拖左边缘：往左拖变宽。
+   * 预览区里可能是 iframe（HTML / PDF），指针一旦进入它，move/up 事件就被它接走，
+   * 父窗口收不到 up 就会一直停留在拖拽状态。所以这里做两件事：
+   * 捕获指针让事件始终回到分隔条上；同时铺一层遮罩，让 iframe 根本收不到指针。
+   */
   function handleResizeStart(event: React.PointerEvent<HTMLDivElement>): void {
     event.preventDefault()
     const startX = event.clientX
     const startWidth = width
+    const handle = event.currentTarget
+    const pointerId = event.pointerId
+
+    handle.setPointerCapture(pointerId)
     setDragging(true)
 
     function onMove(moveEvent: PointerEvent): void {
       setWidth(startWidth - (moveEvent.clientX - startX))
     }
 
-    function onUp(): void {
+    function stop(): void {
       setDragging(false)
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('blur', stop)
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
     }
 
     window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointerup', stop)
+    // 指针被系统中断、或窗口失焦时同样要收尾，否则会卡在拖拽中
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('blur', stop)
   }
 
   const preview = state.status === 'done' ? state.preview : null
@@ -77,6 +93,17 @@ export function PreviewPanel() {
     >
       {/* 宽度在动画结束后才由内层固定，拖拽时不会被裁切 */}
       <div className="flex h-full min-h-0 flex-col" style={{ width }}>
+        {/*
+          拖拽期间盖住整个窗口：指针落在 iframe 上时，move/up 会被 iframe 自己的文档接走，
+          遮罩让指针始终留在本窗口，配合指针捕获就不会丢掉 pointerup。
+          挂到 body 上，避免被这层 overflow-hidden 或动画产生的 containing block 裁掉。
+        */}
+        {dragging &&
+          createPortal(
+            <div aria-hidden="true" className="fixed inset-0 z-30 cursor-col-resize" />,
+            document.body
+          )}
+
         <div
           role="separator"
           aria-orientation="vertical"
