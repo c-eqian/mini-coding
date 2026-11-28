@@ -59,8 +59,15 @@ jobs:
 
       # --publish never：这里只出产物，上传统一交给后面的步骤。
       # electron-builder 仍会按 publish 配置把更新源信息写进 app-update.yml，客户端靠它检查更新。
+      #
+      # 必须给 GH_TOKEN：provider 为 github 时，即使 --publish never，
+      # electron-builder 也会构造 GitHubPublisher 来推算 latest.yml 里的下载地址，
+      # 没有 token 会直接抛「GitHub Personal Access Token is not set」。
+      # 这里只用于构造，不会真的上传（--publish never 已拦住）。
       - name: 打包
         run: pnpm --filter @mini-coding/desktop dist -- --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
@@ -73,11 +80,21 @@ jobs:
             apps/desktop/dist-app/latest.yml
 
       # 只取这一版的段落作为 Release 说明。
-      # 用 -r 1 而不是从 CHANGELOG.md 里截取，是因为 tag 已在本地，按 tag 生成比解析 Markdown 可靠。
+      # 不能用 -r 1：它会连 CHANGELOG.md 里已有的旧版本一起带出来。
+      # 按上一个 tag 到当前 tag 的范围生成，才只得到这一版。
       - name: 生成 Release 说明
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
-        run: pnpm changelog --stdout -r 1 > "${GITHUB_WORKSPACE}/.release-notes.md"
+        run: |
+          current="${GITHUB_REF_NAME}"
+          previous=$(git describe --tags --abbrev=0 "${current}^" 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            pnpm exec conventional-changelog -p conventionalcommits \
+              --from "$previous" --to "$current" --stdout > "${GITHUB_WORKSPACE}/.release-notes.md"
+          else
+            # 第一个版本，没有可比较的上一版
+            pnpm changelog --stdout > "${GITHUB_WORKSPACE}/.release-notes.md"
+          fi
 
       # 打 tag 时把安装包与 latest.yml 一起挂到 Release：
       # latest.yml 就是更新源要的索引文件，和安装包放在一起即可。
