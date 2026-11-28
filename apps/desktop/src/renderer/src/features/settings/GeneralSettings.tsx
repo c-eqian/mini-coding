@@ -507,12 +507,7 @@ export function GeneralSettings() {
       </section>
 
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
-        <div className="min-w-0">
-          <p className="text-sm">新会话默认权限模式</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
-            已经存在的会话各记各的，不受这里影响；对话底栏可以随时切换当前会话的模式。
-          </p>
-        </div>
+        <p className="text-sm">新会话默认权限模式</p>
 
         <div className="space-y-1">
           {PERMISSION_MODES.map((item) => {
@@ -546,10 +541,6 @@ export function GeneralSettings() {
             )
           })}
         </div>
-
-        <p className="text-[11px] text-fg-muted">
-          「完全访问」不再弹任何确认框，工具动手前的自动快照照旧保留，仍可回退。
-        </p>
       </section>
 
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
@@ -558,9 +549,6 @@ export function GeneralSettings() {
             <p className="text-sm">编辑前预览</p>
             <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
               写文件前先看 diff，可以只接受其中几处。
-            </p>
-            <p className="mt-0.5 text-[11px] text-fg-muted/80">
-              只在会话处于「请求审批」时生效，其他模式下文件直接写入。
             </p>
           </div>
 
@@ -754,7 +742,7 @@ export function GeneralSettings() {
             checked={copyExisting}
             onChange={(event) => setCopyExisting(event.target.checked)}
           />
-          换目录时把现有数据一起复制过去（不会删除原目录里的文件）
+          换目录时复制现有数据
         </label>
 
         <div className="flex items-center gap-2">
@@ -780,17 +768,10 @@ export function GeneralSettings() {
         </div>
 
         {dataDir?.pending && (
-          <p className="text-[11px] text-amber-400">
-            重启后改用 {dataDir.pending}
-            {dataDir.pendingCopy ? '，会把现有数据复制过去' : '；现有数据不会自动搬过去'}
-          </p>
+          <p className="text-[11px] text-amber-400">重启后改用 {dataDir.pending}</p>
         )}
 
         {dataDir?.lastError && <p className="text-[11px] text-amber-400">{dataDir.lastError}</p>}
-
-        {!dataDir?.pending && dataDir?.custom && (
-          <p className="text-[11px] text-fg-muted">正在使用自定义目录；恢复默认后同样需要重启。</p>
-        )}
       </section>
     </div>
   )

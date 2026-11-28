@@ -13,7 +13,8 @@ export function registerUpdateIpc(): void {
   // 渲染进程挂上来时记下它，之后状态变化直接推过去
   handle(IpcChannels.updateGet, (_request, event) => attachUpdateTarget(event.sender))
 
-  handle(IpcChannels.updateCheck, () => checkForUpdates())
+  // 用户主动点的检查：结果要如实回给界面，包括失败原因
+  handle(IpcChannels.updateCheck, () => checkForUpdates({ silent: false }))
 
   handle(IpcChannels.updateDownload, () => downloadUpdate())
 

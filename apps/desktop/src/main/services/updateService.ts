@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, type WebContents } from 'electron'
 import electronUpdater from 'electron-updater'
@@ -8,19 +8,23 @@ const { autoUpdater } = electronUpdater
 
 /**
  * 自建更新源的覆盖地址。
- * 打包后默认读 electron-builder 生成的 app-update.yml；开发态或自建源时用这个环境变量指定，
- * 没有它且未打包就完全不碰更新，避免开发时误触发。
+ * 打包后默认读 electron-builder 生成的 app-update.yml；开发态或自建源时用这个环境变量指定。
  */
 const UPDATE_URL_ENV = 'MINI_CODING_UPDATE_URL'
+
+/** 启动后隔一会儿再查，别和首屏抢资源 */
+const STARTUP_CHECK_DELAY_MS = 5000
 
 let state: UpdateState = { status: 'idle', reason: null }
 let target: WebContents | null = null
 let initialized = false
-/**
- * 是否已经配置好可用的更新源。
- * 不能用 state.status 代替：初始状态就是 idle，会让启动时的第一次检查直接返回。
- */
+/** 是否已经配置好可用的更新源 */
 let enabled = false
+/**
+ * 当前这次检查是不是我们自己悄悄发起的。
+ * 后台检查失败不该变成界面上的错误提示——用户没问，就别打扰。
+ */
+let silentCheck = false
 
 function push(next: UpdateState): void {
   state = next
@@ -37,36 +41,79 @@ export function attachUpdateTarget(webContents: WebContents): UpdateState {
   return state
 }
 
+/** 从环境变量或打包后的 app-update.yml 里读出更新源地址 */
+async function resolveFeedUrl(): Promise<string | null> {
+  const overrideUrl = process.env[UPDATE_URL_ENV]?.trim()
+  if (overrideUrl) return overrideUrl
+
+  if (!app.isPackaged) return null
+
+  try {
+    const configPath = join(process.resourcesPath, 'app-update.yml')
+    const content = await readFile(configPath, 'utf8')
+    const match = content.match(/^\s*url:\s*(.+)$/m)
+    return match ? match[1].trim().replace(/^['"]|['"]$/g, '') : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * `.invalid` 是保留域名，也是仓库里的占位值。
+ * 它不是"配错了"，而是"还没配"——不能拿它去发请求，否则每次启动都是一次必然的 DNS 失败。
+ */
+function isPlaceholderFeed(url: string | null): boolean {
+  if (!url) return true
+
+  try {
+    return new URL(url).hostname.endsWith('.invalid')
+  } catch {
+    return true
+  }
+}
+
 export async function initUpdater(): Promise<void> {
   if (initialized) return
   initialized = true
 
   try {
-    const overrideUrl = process.env[UPDATE_URL_ENV]?.trim()
+    const feed = await resolveFeedUrl()
 
-    if (!app.isPackaged && !overrideUrl) {
-      push({ status: 'idle', reason: '开发态不检查更新' })
+    if (!feed) {
+      push({ status: 'idle', reason: null })
       return
     }
 
-    if (overrideUrl) {
-      // 自建/调试用的源：写一份临时配置指过去，
-      // 比 setFeedURL 稳——打包前的应用本来就没有 app-update.yml 可读。
+    if (isPlaceholderFeed(feed)) {
+      // 占位源：完全不碰网络，也不注册任何监听
+      push({ status: 'idle', reason: null })
+      return
+    }
+
+    // 用环境变量指定时必须写一份临时配置指过去：
+    // 打包前的应用本来就没有 app-update.yml 可读，而 setFeedURL 在这种情况下不生效。
+    if (process.env[UPDATE_URL_ENV]?.trim()) {
       const configPath = join(app.getPath('userData'), 'update-feed.yml')
-      await writeFile(configPath, `provider: generic\nurl: ${overrideUrl}\n`, 'utf8')
+      await writeFile(configPath, `provider: generic\nurl: ${feed}\n`, 'utf8')
 
       autoUpdater.updateConfigPath = configPath
-      // 指定了外部配置就得允许读取它，否则打包版会去读 app-update.yml 而那里没有这个地址
       autoUpdater.forceDevUpdateConfig = true
     }
 
     // 是否下载交给用户决定，别在后台悄悄拉几十兆
     autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
+    // 默认的 logger 会往控制台堆整段堆栈，界面上已经有结论了；
+    // 排查更新问题时设 MINI_CODING_UPDATE_DEBUG=1 可以打开
+    autoUpdater.logger = process.env.MINI_CODING_UPDATE_DEBUG ? console : null
     enabled = true
 
-    autoUpdater.on('checking-for-update', () => push({ status: 'checking' }))
-    autoUpdater.on('update-not-available', () => push({ status: 'current' }))
+    autoUpdater.on('checking-for-update', () => {
+      if (!silentCheck) push({ status: 'checking' })
+    })
+    autoUpdater.on('update-not-available', () => {
+      if (!silentCheck) push({ status: 'current' })
+    })
     autoUpdater.on('update-available', (info) =>
       push({
         status: 'available',
@@ -78,25 +125,46 @@ export async function initUpdater(): Promise<void> {
       push({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) })
     )
     autoUpdater.on('update-downloaded', (info) => push({ status: 'ready', version: info.version }))
-    autoUpdater.on('error', (error) =>
-      push({ status: 'error', message: error instanceof Error ? error.message : String(error) })
-    )
+    autoUpdater.on('error', (error) => {
+      const message = error instanceof Error ? error.message : String(error)
+      // 后台自查失败只留日志：界面上不该因为用户没关心的事冒出红条
+      if (silentCheck) {
+        console.warn('[update] 后台检查更新失败（已静默）：', message)
+        return
+      }
+      push({ status: 'error', message })
+    })
 
-    void checkForUpdates()
+    // 启动后静默查一次：查到新版本会推 available，由界面弹窗确认
+    setTimeout(() => void checkForUpdates({ silent: true }), STARTUP_CHECK_DELAY_MS)
   } catch (error) {
-    // 更新不可用不该影响应用本体，但要在界面上说清楚
-    push({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+    // 更新不可用不该影响应用本体，也不该在启动时弹东西：只记日志
+    console.warn('[update] 初始化失败：', error instanceof Error ? error.message : error)
+    push({ status: 'idle', reason: null })
   }
 }
 
-export async function checkForUpdates(): Promise<UpdateState> {
+/**
+ * 检查更新。
+ * silent 为 true 时不推 checking / current / error——界面完全安静，只有真的发现新版本才会冒出来。
+ */
+export async function checkForUpdates(options: { silent: boolean } = { silent: true }): Promise<UpdateState> {
   if (!enabled) return state
 
+  silentCheck = options.silent
+
   try {
-    push({ status: 'checking' })
+    if (!options.silent) push({ status: 'checking' })
     await autoUpdater.checkForUpdates()
   } catch (error) {
-    push({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+    const message = error instanceof Error ? error.message : String(error)
+    if (options.silent) {
+      console.warn('[update] 后台检查更新失败（已静默）：', message)
+    } else {
+      push({ status: 'error', message })
+    }
+  } finally {
+    silentCheck = false
   }
 
   return state

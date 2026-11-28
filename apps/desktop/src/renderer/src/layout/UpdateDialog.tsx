@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { Download, X } from 'lucide-react'
+import type { UpdateState } from '@mini-coding/shared'
+import { cn } from '@renderer/lib/cn'
+
+/**
+ * 更新弹窗。
+ * 只有「真的有事要用户决定」才出现：发现新版本、正在下载、待安装。
+ * 后台自查失败、已是最新这类状态一律不弹——那是用户没问的事。
+ */
+export function UpdateDialog() {
+  const [state, setState] = useState<UpdateState>({ status: 'idle', reason: null })
+  /** 发现新版本时点了「暂不」；下载仍在后台进行，完成后还会再弹一次 */
+  const [dismissedAvailable, setDismissedAvailable] = useState(false)
+  /** 待安装时点了「稍后」；本次运行不再弹 */
+  const [dismissedReady, setDismissedReady] = useState(false)
+
+  useEffect(() => {
+    const off = window.api.update.onState(setState)
+    void window.api.update.get().then(setState)
+
+    return off
+  }, [])
+
+  const isNewVersion = state.status === 'available'
+  const isDownloading = state.status === 'downloading'
+  const isReady = state.status === 'ready'
+
+  const visible =
+    (isNewVersion && !dismissedAvailable) || isDownloading || (isReady && !dismissedReady)
+
+  /** 「暂不」：先关窗，再让下载在后台跑完 */
+  function deferDownload(): void {
+    if (state.status !== 'available') return
+    setDismissedAvailable(true)
+    void window.api.update.download()
+  }
+
+  /** 后台下载：关窗，下载继续，完成后再弹 */
+  function hideWhileDownloading(): void {
+    if (state.status !== 'downloading') return
+    setDismissedAvailable(true)
+  }
+
+  function close(): void {
+    if (isReady) {
+      setDismissedReady(true)
+      return
+    }
+    if (isDownloading) hideWhileDownloading()
+    else deferDownload()
+  }
+
+  // Esc 与右上角关闭等价，处理方式随当前状态走（钩子必须在提前返回之前）
+  useEffect(() => {
+    if (!visible) return
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      close()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  })
+
+  if (!visible) return null
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-8">
+      <div className="absolute inset-0 bg-black/50" onClick={close} aria-hidden="true" />
+
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="软件更新"
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.14, ease: 'easeOut' }}
+        className="relative z-10 w-[440px] max-w-full rounded-card border border-border bg-overlay p-4 shadow-2xl"
+      >
+        <div className="flex items-start gap-2">
+          <Download size={15} className="mt-0.5 shrink-0 text-fg-muted" />
+          <div className="min-w-0 flex-1">
+            {state.status === 'available' && (
+              <>
+                <p className="text-sm font-medium">发现新版本 {state.version}</p>
+                {state.notes && (
+                  <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border/60 bg-surface/60 px-2.5 py-2 text-[11px] leading-relaxed text-fg-muted">
+                    {state.notes}
+                  </p>
+                )}
+              </>
+            )}
+
+            {state.status === 'downloading' && (
+              <>
+                <p className="text-sm font-medium">正在下载新版本</p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${state.percent}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-[11px] text-fg-muted">{state.percent}%</p>
+              </>
+            )}
+
+            {state.status === 'ready' && (
+              <p className="text-sm font-medium">新版本 {state.version} 已准备好</p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label="关闭更新提示"
+            onClick={close}
+            className="-mr-1 -mt-1 shrink-0 rounded-md p-1 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          >
+            <X size={13} />
+          </button>
+        </div>
+
+        <div className="mt-4 flex items-center justify-end gap-2">
+          {state.status === 'available' && (
+            <>
+              <button
+                type="button"
+                onClick={deferDownload}
+                className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              >
+                暂不
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDismissedAvailable(true)
+                  void window.api.update.download()
+                }}
+                className="rounded-md bg-primary px-2.5 py-1 text-xs text-primary-fg transition-opacity hover:opacity-90"
+              >
+                下载并安装
+              </button>
+            </>
+          )}
+
+          {state.status === 'downloading' && (
+            <button
+              type="button"
+              onClick={hideWhileDownloading}
+              className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              后台下载
+            </button>
+          )}
+
+          {state.status === 'ready' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setDismissedReady(true)}
+                className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              >
+                稍后
+              </button>
+              <button
+                type="button"
+                onClick={() => void window.api.update.install()}
+                className={cn(
+                  'rounded-md bg-primary px-2.5 py-1 text-xs text-primary-fg transition-opacity hover:opacity-90'
+                )}
+              >
+                立即重启并安装
+              </button>
+            </>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  )
+}
