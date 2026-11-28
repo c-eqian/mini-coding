@@ -15,6 +15,7 @@
     "setup:native": "node scripts/setup-native.mjs",
     "changelog": "conventional-changelog -p conventionalcommits",
     "release": "bumpp",
+    "release:prepare": "pnpm typecheck && pnpm lint && pnpm changelog",
     "release:patch": "bumpp patch --yes",
     "release:minor": "bumpp minor --yes",
     "release:major": "bumpp major --yes"
