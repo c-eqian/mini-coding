@@ -22,6 +22,7 @@ interface MessageRow {
   tool_call_id: string | null
   tool_status: string | null
   usage: string | null
+  plan_mode: number | null
   created_at: number
 }
 
@@ -47,6 +48,7 @@ function toMessage(row: MessageRow, hidden: boolean): Message {
     toolCallId: row.tool_call_id,
     toolStatus: row.tool_status as ToolStatus | null,
     usage: parseJsonColumn<TokenUsage>(row.usage),
+    planMode: row.plan_mode === 1,
     hidden,
     createdAt: row.created_at
   }
@@ -122,6 +124,7 @@ export function appendMessage(input: AppendMessageInput): Message {
     toolCallId: payload.toolCallId,
     toolStatus: payload.toolStatus,
     usage: payload.usage,
+    planMode: payload.planMode,
     hidden: false,
     createdAt: Date.now()
   }
@@ -129,8 +132,8 @@ export function appendMessage(input: AppendMessageInput): Message {
   getDatabase()
     .prepare(
       `INSERT INTO messages
-         (id, session_id, role, content, reasoning, tool_calls, tool_call_id, tool_status, usage, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, session_id, role, content, reasoning, tool_calls, tool_call_id, tool_status, usage, plan_mode, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       message.id,
@@ -142,6 +145,7 @@ export function appendMessage(input: AppendMessageInput): Message {
       message.toolCallId,
       message.toolStatus,
       message.usage ? JSON.stringify(message.usage) : null,
+      message.planMode ? 1 : 0,
       message.createdAt
     )
 

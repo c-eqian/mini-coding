@@ -10,6 +10,7 @@ import { usePreviewStore } from '@renderer/stores/preview'
 import { useProjectStore } from '@renderer/stores/project'
 import { collectArtifacts } from './artifacts'
 import { Markdown } from './Markdown'
+import { PlanCard } from './PlanCard'
 import { ThinkingBlock } from './ThinkingBlock'
 import { ToolCallGroup } from './ToolCallGroup'
 
@@ -25,6 +26,8 @@ interface MessageItemProps {
   hideReasoning?: boolean
   /** 从这条用户消息回退；不传则不显示回退入口 */
   onRewind?: (messageId: string) => void
+  /** 方案卡上的「开始实施」；不传则不显示该按钮 */
+  onStartPlan?: (plan: string) => void
 }
 
 /** 单条已落库的消息；tool 角色的消息会折叠进对应的工具卡片，不单独渲染 */
@@ -33,7 +36,8 @@ export function MessageItem({
   toolResults,
   toolProgress,
   hideReasoning = false,
-  onRewind
+  onRewind,
+  onStartPlan
 }: MessageItemProps) {
   const openPreview = usePreviewStore((state) => state.open)
   const checkpoints = useChatStore((state) => state.checkpoints)
@@ -113,8 +117,17 @@ export function MessageItem({
     <div className="group/message flex justify-start">
       <div className="max-w-[92%] min-w-0">
         {message.reasoning && !hideReasoning && <ThinkingBlock text={message.reasoning} />}
-        <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
-          {message.content && <Markdown content={message.content} />}
+
+        {message.planMode && message.content ? (
+          <PlanCard
+            content={message.content}
+            onStart={
+              onStartPlan && !message.toolCalls ? () => onStartPlan(message.content) : undefined
+            }
+          />
+        ) : (
+          <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
+            {message.content && <Markdown content={message.content} />}
 
           {message.toolCalls && message.toolCalls.length > 0 && (
             <div className="mt-2">
@@ -177,7 +190,8 @@ export function MessageItem({
               />
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   )

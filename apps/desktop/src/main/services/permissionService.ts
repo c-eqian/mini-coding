@@ -16,9 +16,15 @@ import type { EditPreviewPlan } from './editPreviewService'
 import { readPreference, removePreference, writePreference } from '../storage/preferencesRepository'
 import { findSession, setSessionPermissionMode } from '../storage/sessionRepository'
 
-/** 计划模式下走到闸门时的说明：正常情况下写类工具压根没注册，只有本轮中途切进来才会用到 */
-export const PLAN_MODE_NOTE =
-  '当前是计划模式：只能读取与检索，不能修改文件或执行命令。请先给出方案（改哪些文件、怎么改、有什么风险），等用户确认后再动手。'
+/** 计划模式的流程约束：宿主会把它接在系统提示后面 */
+export const PLAN_MODE_NOTE = [
+  '当前是计划模式：只读，不能修改文件或执行命令。请按以下顺序推进：',
+  '1. 先用读取与检索工具了解项目现状。',
+  '2. 如果提供了联网检索能力，先查一下同类项目通常怎么做（架构、目录组织、常见取舍）。',
+  '3. 调用 propose_plans 给出 2~4 个候选方案，每个写清怎么做与代价，让用户点选。',
+  '4. 用户选定后，再输出详细方案（改哪些文件、分几步、风险与回退），不要直接动手。',
+  '若本次没有联网能力，在方案里如实注明「未联网调研」，不要编造参考来源。'
+].join('\n')
 
 interface PendingPermission {
   runId: string

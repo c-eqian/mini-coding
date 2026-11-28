@@ -2,6 +2,7 @@ import {
   agentAbortInputSchema,
   agentRunInputSchema,
   attachmentSaveInputSchema,
+  choiceRespondInputSchema,
   editPreviewSettingSchema,
   IpcChannels,
   mcpSettingsSchema,
@@ -22,6 +23,7 @@ import {
   resolvePermission,
   savePermissionSetting
 } from '../services/permissionService'
+import { resolveChoice } from '../services/choiceService'
 import { handle } from './handle'
 
 /** 注册 Agent 相关的 IPC 处理器 */
@@ -39,6 +41,10 @@ export function registerAgentIpc(): void {
       onPermission: (permissionRequest) => {
         if (sender.isDestroyed()) return
         sender.send(IpcChannels.permissionRequest, permissionRequest)
+      },
+      onChoice: (choiceRequest) => {
+        if (sender.isDestroyed()) return
+        sender.send(IpcChannels.choiceRequest, choiceRequest)
       }
     })
 
@@ -52,6 +58,11 @@ export function registerAgentIpc(): void {
     const input = permissionRespondInputSchema.parse(request)
     // 部分接受时这里会把改动写盘，所以要等它完成再回给渲染进程
     await resolvePermission(input)
+  })
+
+  handle(IpcChannels.choiceRespond, (request) => {
+    const input = choiceRespondInputSchema.parse(request)
+    resolveChoice(input)
   })
 
   handle(IpcChannels.editPreviewGet, () => getEditPreviewSetting())

@@ -21,10 +21,10 @@ function CodeBlock({ node: _node, ...props }: ComponentPropsWithoutRef<'pre'> & 
   )
 }
 
-/** 消息正文的 Markdown 渲染，关闭原始 HTML 以避免注入 */
-export function Markdown({ content }: { content: string }) {
+/** 消息正文的 Markdown 渲染，关闭原始 HTML 以避免注入；compact 用于方案卡的小字排版 */
+export function Markdown({ content, compact = false }: { content: string; compact?: boolean }) {
   return (
-    <div className="markdown-body">
+    <div className={compact ? 'markdown-body markdown-compact' : 'markdown-body'}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}

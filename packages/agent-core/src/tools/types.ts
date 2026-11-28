@@ -20,6 +20,28 @@ export interface PermissionOutcome {
   note?: string
 }
 
+/** 模型给出的一个候选方案 */
+export interface ChoiceOption {
+  title: string
+  summary: string
+  tradeoffs?: string[]
+}
+
+/** 请用户在候选里挑一条 */
+export interface ChoicePrompt {
+  question: string
+  /** 调研到的现状与参考做法 */
+  research?: string | null
+  options: ChoiceOption[]
+}
+
+export interface ChoiceOutcome {
+  /** 选中的下标；null 表示用户放弃 */
+  index: number | null
+  /** 原样回给模型的说明 */
+  note: string
+}
+
 /** 工具执行时可用的上下文，由宿主（主进程）注入 */
 export interface ToolContext {
   /** 工作目录；为空时只接受绝对路径 */
@@ -34,6 +56,8 @@ export interface ToolContext {
   beforeTool?: (call: ToolCall, risk: ToolRisk) => Promise<void>
   /** 请求用户放行；返回是否执行，以及需要转达给模型的说明 */
   requestPermission: (prompt: PermissionPrompt) => Promise<PermissionOutcome>
+  /** 请用户在候选方案里挑一条；宿主不支持时工具会明确报错 */
+  requestChoice?: (prompt: ChoicePrompt) => Promise<ChoiceOutcome>
   /** 常驻进程能力；宿主不提供时常驻类工具会明确报错 */
   shell?: ShellRunner | null
   /** 联网检索能力；关闭联网工具时宿主不注入，相关工具也不会注册 */

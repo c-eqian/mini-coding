@@ -119,6 +119,11 @@ const migrations: Migration[] = [
     // 每个会话记住自己的权限模式；老会话留空，读的时候按通用里的默认值补
     version: 7,
     statements: [`ALTER TABLE sessions ADD COLUMN permission_mode TEXT`]
+  },
+  {
+    // 计划模式下产出的消息在界面上用小字方案卡呈现，需要记住它是在哪种模式下产出的
+    version: 8,
+    statements: [`ALTER TABLE messages ADD COLUMN plan_mode INTEGER`]
   }
 ]
 

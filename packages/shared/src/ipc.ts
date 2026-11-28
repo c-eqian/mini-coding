@@ -49,6 +49,8 @@ import type {
   PermissionRequest,
   PermissionRespondInput,
   PermissionSetting,
+  ChoiceRequest,
+  ChoiceRespondInput,
   PickedDirectory,
   PickedFile,
   PluginCommandResult,
@@ -108,12 +110,17 @@ export const IpcChannels = {
   permissionRequest: 'permission:request',
   /** 宿主按新的权限模式自动放行了某个确认，界面据此把确认框收掉 */
   permissionCancelled: 'permission:cancelled',
+  /** 计划模式下模型请用户在候选方案里点一条 */
+  choiceRequest: 'choice:request',
+  /** 待选的候选方案被取消（中断、切出计划模式） */
+  choiceCancelled: 'choice:cancelled',
   updateState: 'update:state',
 
   // Agent
   agentRun: 'agent:run',
   agentAbort: 'agent:abort',
   permissionRespond: 'permission:respond',
+  choiceRespond: 'choice:respond',
 
   // 项目
   projectList: 'project:list',
@@ -335,6 +342,7 @@ export interface IpcInvokeContract {
   [IpcChannels.agentRun]: { req: AgentRunInput; res: { runId: string } }
   [IpcChannels.agentAbort]: { req: AgentAbortInput; res: number }
   [IpcChannels.permissionRespond]: { req: PermissionRespondInput; res: void }
+  [IpcChannels.choiceRespond]: { req: ChoiceRespondInput; res: void }
 
   [IpcChannels.modelConfigList]: { req: undefined; res: ModelConfigView[] }
   [IpcChannels.modelConfigSave]: { req: SaveModelConfigInput; res: ModelConfigView }
@@ -393,6 +401,8 @@ export interface IpcEventContract {
   [IpcChannels.agentEvent]: AgentStreamEvent
   [IpcChannels.permissionRequest]: PermissionRequest
   [IpcChannels.permissionCancelled]: { requestId: string }
+  [IpcChannels.choiceRequest]: ChoiceRequest
+  [IpcChannels.choiceCancelled]: { requestId: string }
   [IpcChannels.updateState]: UpdateState
   // 迷你输入框提交的内容转发给主窗口，由它按当前会话发起生成
   [IpcChannels.quickSubmit]: { prompt: string }

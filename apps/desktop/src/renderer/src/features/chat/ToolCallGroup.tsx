@@ -46,10 +46,11 @@ function bucketOf(name: string, args: string): string {
   if (action === '写入进程输入') return '输入'
   if (action === '派发子任务') return '子任务'
   if (action === '调用外部工具') return '外部工具'
+  if (action === '给出方案') return '方案'
   return '其它'
 }
 
-const BUCKET_ORDER = ['修改', '读取', '查看', '检索', '执行', '输入', '子任务', '外部工具', '其它']
+const BUCKET_ORDER = ['方案', '修改', '读取', '查看', '检索', '执行', '输入', '子任务', '外部工具', '其它']
 
 /** 折叠态摘要：分类计数，失败与进行中都如实标出来 */
 function summarize(calls: ToolCallItem[]): { text: string; failed: number; running: number } {

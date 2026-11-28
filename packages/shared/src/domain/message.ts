@@ -49,6 +49,8 @@ export const messageSchema = z.object({
   toolStatus: toolStatusSchema.nullable(),
   /** 该条消息（通常为助手消息）的 token 消耗 */
   usage: tokenUsageSchema.nullable(),
+  /** 是否在计划模式下产出；界面据此用小字方案卡渲染 */
+  planMode: z.boolean().default(false),
   /**
    * 是否已被回退隐藏。
    * 回退是软删除，记录还在库里，取消回退就能重新看到。
@@ -68,7 +70,8 @@ export const appendMessageInputSchema = z.object({
   toolCalls: z.array(toolCallSchema).nullable().default(null),
   toolCallId: z.string().nullable().default(null),
   toolStatus: toolStatusSchema.nullable().default(null),
-  usage: tokenUsageSchema.nullable().default(null)
+  usage: tokenUsageSchema.nullable().default(null),
+  planMode: z.boolean().default(false)
 })
 
 export type AppendMessageInput = z.input<typeof appendMessageInputSchema>

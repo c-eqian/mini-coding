@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { MessageSquare } from 'lucide-react'
-import type { Message } from '@mini-coding/shared'
+import type { ChoiceRequest, Message } from '@mini-coding/shared'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { LOCAL_MESSAGE_PREFIX } from '@renderer/stores/chat'
 import { MessageItem, StreamingMessage, type ToolResultMap } from './MessageItem'
+import { ChoicePrompt } from './ChoicePrompt'
 import { ToolCallGroup, type ToolCallItem } from './ToolCallGroup'
 
 interface MessageListProps {
@@ -15,6 +16,11 @@ interface MessageListProps {
   onStop: () => void
   onRewind: (messageId: string) => void
   onRestore: () => void
+  /** 计划模式下等用户挑方案 */
+  choice: ChoiceRequest | null
+  onRespondChoice: (index: number | null) => void
+  /** 方案卡上的「开始实施」 */
+  onStartPlan: (plan: string) => void
 }
 
 /** 渲染行：普通消息，或一组「只带工具调用」的助手消息 */
@@ -30,7 +36,10 @@ export function MessageList({
   loading,
   onStop,
   onRewind,
-  onRestore
+  onRestore,
+  choice,
+  onRespondChoice,
+  onStartPlan
 }: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const draftCalls = draft?.callIds.length ?? 0
@@ -138,6 +147,7 @@ export function MessageList({
               toolResults={toolResults}
               toolProgress={toolProgress}
               hideReasoning={row.hideReasoning}
+              onStartPlan={onStartPlan}
               // 还没落库的占位消息没有真实 id，回退无从下手
               onRewind={row.message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
             />
@@ -163,6 +173,8 @@ export function MessageList({
             onStop={onStop}
           />
         )}
+
+        {choice && <ChoicePrompt request={choice} onRespond={onRespondChoice} />}
 
         {hiddenCount > 0 && (
           <div className="flex items-center justify-center gap-2 rounded-card border border-dashed border-border px-3 py-2 text-[11px] text-fg-muted">

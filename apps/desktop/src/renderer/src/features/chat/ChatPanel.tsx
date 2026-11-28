@@ -29,6 +29,9 @@ export function ChatPanel() {
   const draft = useChatStore((state) => state.draft)
   const toolProgress = useChatStore((state) => state.toolProgress)
   const permission = useChatStore((state) => state.permission)
+  const choice = useChatStore((state) => state.choice)
+  const respondChoice = useChatStore((state) => state.respondChoice)
+  const setPermissionMode = useChatStore((state) => state.setPermissionMode)
   const loading = useChatStore((state) => state.loading)
   const modelConfigId = useChatStore((state) => state.modelConfigId)
   const initChat = useChatStore((state) => state.init)
@@ -90,6 +93,13 @@ export function ChatPanel() {
         onStop={() => void stop()}
         onRewind={(messageId) => void rewind(messageId)}
         onRestore={() => void restore()}
+        choice={choice}
+        onRespondChoice={(index) => void respondChoice(index)}
+        onStartPlan={(plan) => {
+          // 从「看方案」过渡到「动手改」：先切回请求审批，再把这份方案交给模型执行
+          void setPermissionMode('ask')
+          void sendPrompt(`按下面的方案开始实施：\n\n${plan}`, [])
+        }}
       />
 
       <div className="shrink-0 space-y-2 px-4 pb-2">

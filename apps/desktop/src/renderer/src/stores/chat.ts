@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   AgentStreamEvent,
+  ChoiceRequest,
   Message,
   PermissionDecision,
   PermissionMode,
@@ -51,6 +52,8 @@ interface ChatState {
   toolProgress: Record<string, ToolCallProgress>
   /** 等待用户确认的工具调用 */
   permission: PermissionRequest | null
+  /** 计划模式下等用户挑方案的请求 */
+  choice: ChoiceRequest | null
   /** 本会话的权限模式，生成过程中也能切，切完立刻生效 */
   permissionMode: PermissionMode
   /** 通用里配的「新会话默认模式」，没有会话时界面显示它 */
@@ -80,6 +83,7 @@ interface ChatState {
     decision: PermissionDecision,
     options?: { acceptedHunks?: number[]; scopeKey?: string }
   ) => Promise<void>
+  respondChoice: (index: number | null) => Promise<void>
   /** 从某条消息回退，之后的内容隐藏 */
   rewind: (messageId: string) => Promise<void>
   /** 取消回退，恢复被隐藏的内容 */
@@ -120,6 +124,7 @@ function createLocalMessage(sessionId: string, content: string): Message {
     toolCallId: null,
     toolStatus: null,
     usage: null,
+    planMode: false,
     hidden: false,
     createdAt: Date.now()
   }
@@ -153,6 +158,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   draft: null,
   toolProgress: {},
   permission: null,
+  choice: null,
   permissionMode: 'ask',
   defaultPermissionMode: 'ask',
   notice: null,
@@ -181,10 +187,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const current = useChatStore.getState().permission
       if (current && current.requestId === requestId) useChatStore.setState({ permission: null })
     })
+    const offChoice = window.api.choice.onRequest((request) => {
+      useChatStore.setState({ choice: request })
+    })
+    const offChoiceCancelled = window.api.choice.onCancelled(({ requestId }) => {
+      const current = useChatStore.getState().choice
+      if (current && current.requestId === requestId) useChatStore.setState({ choice: null })
+    })
     unsubscribe = () => {
       offStream()
       offPermission()
       offCancelled()
+      offChoice()
+      offChoiceCancelled()
     }
 
     // 没有会话时界面也要显示一个默认模式，趁启动读一次
@@ -210,6 +225,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messages: [],
         draft: null,
         permission: null,
+        choice: null,
         toolProgress: {},
         checkpoints: []
       })
@@ -230,6 +246,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messages,
         draft: null,
         permission: null,
+        choice: null,
         toolProgress: {}
       })
       refreshContextUsage(session.id)
@@ -343,7 +360,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // 一轮都没中止，说明它早就结束了——把残留的生成状态收掉，别一直显示「生成中」
       if (aborted === 0) {
         const messages = await window.api.message.list(sessionId ?? '')
-        useChatStore.setState({ messages, draft: null, permission: null, toolProgress: {} })
+        useChatStore.setState({ messages, draft: null, permission: null, choice: null, toolProgress: {} })
       }
     } catch (error) {
       set({ notice: `停止失败：${error instanceof Error ? error.message : String(error)}` })
@@ -360,6 +377,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
       decision,
       ...options
     })
+  },
+
+  async respondChoice(index) {
+    const request = get().choice
+    if (!request) return
+
+    set({ choice: null })
+    await window.api.choice.respond({ requestId: request.requestId, index })
   },
 
   async rewind(messageId) {

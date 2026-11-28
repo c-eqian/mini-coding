@@ -57,6 +57,27 @@
     @apply break-words text-sm leading-relaxed;
   }
 
+  /* 方案卡：比正文小一档、行距更紧，长方案也不至于占满屏幕 */
+  .markdown-compact {
+    @apply text-[11px] leading-snug;
+  }
+
+  .markdown-compact p {
+    @apply my-1.5;
+  }
+
+  .markdown-compact h1,
+  .markdown-compact h2,
+  .markdown-compact h3,
+  .markdown-compact h4 {
+    @apply my-1.5 text-[11px] font-semibold;
+  }
+
+  .markdown-compact ul,
+  .markdown-compact ol {
+    @apply my-1.5;
+  }
+
   .markdown-body > *:first-child {
     @apply mt-0;
   }

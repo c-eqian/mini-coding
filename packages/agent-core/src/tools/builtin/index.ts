@@ -3,6 +3,7 @@ import { editFileTool } from './editFile'
 import { grepTool } from './grep'
 import { listDirTool } from './listDir'
 import { readFileTool } from './readFile'
+import { proposePlansTool } from './proposePlans'
 import { runCommandTool } from './runCommand'
 import { SHELL_TOOLS } from './shellTools'
 import { TASK_TOOLS } from './taskTools'
@@ -21,5 +22,6 @@ export const BUILTIN_TOOLS: ToolDefinition[] = [
   runCommandTool,
   ...SHELL_TOOLS,
   ...WEB_TOOLS,
-  ...TASK_TOOLS
+  ...TASK_TOOLS,
+  proposePlansTool
 ]

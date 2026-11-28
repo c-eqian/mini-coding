@@ -123,6 +123,8 @@ export function describeToolCall(name: string, raw: string): ToolCallDescription
       return { action: '打开网页', target: stringField(parsed, 'url') }
     case 'task':
       return { action: '派发子任务', target: stringField(parsed, 'description') }
+    case 'propose_plans':
+      return { action: '给出方案', target: stringField(parsed, 'question') }
     default:
       // 外部工具（MCP）名字是 mcp_<服务器>_<工具>，显示后半段比整串好读
       if (name.startsWith('mcp_')) {

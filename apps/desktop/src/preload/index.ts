@@ -28,6 +28,8 @@ import {
   type PermissionRequest,
   type PermissionRespondInput,
   type PermissionSetting,
+  type ChoiceRequest,
+  type ChoiceRespondInput,
   type PreviewFileInput,
   type QuickSettings,
   type QuickSubmitInput,
@@ -128,6 +130,16 @@ const api = {
     /** 新会话默认使用的权限模式 */
     get: () => invoke(IpcChannels.permissionGet, undefined),
     save: (input: PermissionSetting) => invoke(IpcChannels.permissionSave, input)
+  },
+
+  choice: {
+    respond: (input: ChoiceRespondInput) => invoke(IpcChannels.choiceRespond, input),
+    /** 计划模式下模型请用户挑方案 */
+    onRequest: (listener: (request: ChoiceRequest) => void): (() => void) =>
+      subscribe(IpcChannels.choiceRequest, listener),
+    /** 待选的方案被取消（中断、切出计划模式） */
+    onCancelled: (listener: (payload: { requestId: string }) => void): (() => void) =>
+      subscribe(IpcChannels.choiceCancelled, listener)
   },
 
   file: {

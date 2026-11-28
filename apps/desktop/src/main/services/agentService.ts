@@ -12,6 +12,7 @@ import { createProvider, type ChatMessage } from '@mini-coding/llm'
 import type {
   AgentRunInput,
   AgentStreamEvent,
+  ChoiceRequest,
   PermissionRequest
 } from '@mini-coding/shared'
 import { appendMessage, listMessages } from '../storage/messageRepository'
@@ -28,6 +29,7 @@ import { beginCheckpoint, captureFile, finishCheckpoint, noteOpaque } from './sn
 import { invalidateWorkspaceIndex } from './workspaceService'
 import { captureMemoryFromTurn } from './memoryService'
 import { cancelPermissionsForRun, createPermissionGate, getSessionMode, PLAN_MODE_NOTE } from './permissionService'
+import { cancelChoicesForRun, createChoiceGate } from './choiceService'
 import { getPluginToolDefinitions } from './pluginRuntime'
 
 /** 文本与思考增量的合并间隔，避免逐字触发高频 IPC 事件 */
@@ -39,6 +41,7 @@ const WRITES_FILES = new Set(['write_file', 'edit_file', 'run_command'])
 export interface AgentRunHandlers {
   onStream: (event: AgentStreamEvent) => void
   onPermission: (request: PermissionRequest) => void
+  onChoice: (request: ChoiceRequest) => void
 }
 
 /** 正在跑的生成；记着会话，方便 runId 对不上时按会话兜底 */
@@ -58,6 +61,7 @@ export function abortAgentRun(input: { runId?: string; sessionId?: string }): nu
     if (exact && (!input.sessionId || exact.sessionId === input.sessionId)) {
       exact.controller.abort()
       cancelPermissionsForRun(input.runId)
+      cancelChoicesForRun(input.runId)
       return 1
     }
   }
@@ -71,6 +75,7 @@ export function abortAgentRun(input: { runId?: string; sessionId?: string }): nu
 
     run.controller.abort()
     cancelPermissionsForRun(runId)
+    cancelChoicesForRun(runId)
     aborted += 1
   }
 
@@ -141,6 +146,8 @@ async function executeRun(
   const web = createWebSearchRunner()
   const capabilities = new Set<string>(web ? ['web'] : [])
   const permissionMode = getSessionMode(session.id)
+  // 计划模式才注册「给候选方案」的工具
+  if (permissionMode === 'plan') capabilities.add('plan')
   const availableTools = [
     ...BUILTIN_TOOLS,
     ...getPluginToolDefinitions(),
@@ -188,6 +195,7 @@ async function executeRun(
   })
 
   const gate = createPermissionGate(runId, handlers.onPermission)
+  const choiceGate = createChoiceGate(handlers.onChoice)
   const toolContext: ToolContext = {
     workspaceRoot: project?.path ?? null,
     signal: controller.signal,
@@ -196,6 +204,8 @@ async function executeRun(
     // 常驻进程按会话持有，跨轮次复用同一批进程与工作目录
     shell: createShellRunner(session.id, project?.path ?? null),
     web,
+    // 计划模式下请用户挑方案；其他模式没有这个工具，不会走到这里
+    requestChoice: (prompt) => choiceGate.request({ runId, sessionId: session.id, prompt }),
     beforeTool: async (call, risk) => {
       if (risk === 'read') return
 
@@ -315,7 +325,9 @@ async function executeRun(
           content: event.content,
           reasoning: event.reasoning || null,
           toolCalls: event.toolCalls,
-          usage: event.usage
+          usage: event.usage,
+          // 计划模式下产出的内容在界面上用方案卡呈现
+          planMode: permissionMode === 'plan'
         })
 
         pendingContent = ''
@@ -363,7 +375,8 @@ async function executeRun(
           role: 'assistant',
           content: pendingContent,
           reasoning: pendingReasoning || null,
-          usage: null
+          usage: null,
+          planMode: permissionMode === 'plan'
         })
       : undefined
     emit({ runId, sessionId: session.id, type: 'aborted', message })

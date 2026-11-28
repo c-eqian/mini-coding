@@ -94,6 +94,38 @@ export const permissionRespondInputSchema = z.object({
 
 export type PermissionRespondInput = z.infer<typeof permissionRespondInputSchema>
 
+/** 模型给出的一个候选方案 */
+export const choiceOptionSchema = z.object({
+  title: z.string(),
+  /** 两三句说明：怎么做、代价是什么 */
+  summary: z.string(),
+  /** 可选的取舍要点 */
+  tradeoffs: z.array(z.string()).optional()
+})
+
+export type ChoiceOption = z.infer<typeof choiceOptionSchema>
+
+/** 计划模式下模型请用户在候选方案里点一条 */
+export const choiceRequestSchema = z.object({
+  requestId: z.string(),
+  runId: z.string(),
+  sessionId: z.string(),
+  question: z.string(),
+  /** 调研到的现状与参考做法，供用户判断 */
+  research: z.string().nullable().optional(),
+  options: z.array(choiceOptionSchema).min(1)
+})
+
+export type ChoiceRequest = z.infer<typeof choiceRequestSchema>
+
+export const choiceRespondInputSchema = z.object({
+  requestId: z.string().min(1),
+  /** 选中的下标；不给表示用户放弃，让模型自己决定或换个方式 */
+  index: z.number().int().nonnegative().nullable()
+})
+
+export type ChoiceRespondInput = z.infer<typeof choiceRespondInputSchema>
+
 /**
  * 生成过程中主进程推给渲染进程的事件。
  * 文本与思考过程按增量下发；一轮助手输出结束后用 turn 事件带上已落库的消息。
