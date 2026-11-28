@@ -32,18 +32,13 @@ export function ThinkingBody({ text, streaming = false }: { text: string; stream
 
 /**
  * 思考过程折叠块。
- * 生成中默认展开，方便看模型在推什么；这一轮结束后自动收起成一行。
+ * 默认收起成一行——正文才是要看的东西，想看模型怎么推的再点开。
  * 整块是否出现由外观设置里的开关决定。
  */
 export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
-  const [expanded, setExpanded] = useState(streaming)
+  const [expanded, setExpanded] = useState(false)
   const showReasoning = useAppearanceStore((state) => state.showReasoning)
   const bodyRef = useRef<HTMLParagraphElement>(null)
-
-  // 生成状态变化时跟着走：开始时展开，结束时收起
-  useEffect(() => {
-    setExpanded(streaming)
-  }, [streaming])
 
   // 展开时始终看最新一段，否则一直在看开头
   useEffect(() => {

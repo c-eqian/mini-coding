@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ban, Check, ChevronRight, Loader2, ShieldAlert, X, type LucideIcon } from 'lucide-react'
 import { cn } from '@renderer/lib/cn'
 import type { ToolCallStatus } from '@renderer/stores/chat'
-import { describeToolCall, describeToolStats, formatToolArgs } from './toolArgs'
+import { ToolCallDetail } from './ToolCallDetail'
+import { describeToolCall, describeToolStats } from './toolArgs'
 
 interface StatusMeta {
   icon: LucideIcon
@@ -24,26 +25,35 @@ interface ToolCallCardProps {
   args: string
   status: ToolCallStatus
   output: string
+  /** 生成中正在跑的那一步：默认展开，跑完自动收起 */
+  active?: boolean
 }
 
-/** 一次工具调用：折叠时只占一行并说清做了什么，展开后能看到工具名、入参与输出 */
-export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) {
-  const [expanded, setExpanded] = useState(false)
+/**
+ * 一次工具调用，分三档：
+ * 折叠一行说清做了什么；展开看具体改动（增删、正文、命令）；原始参数再点一层。
+ */
+export function ToolCallCard({ name, args, status, output, active = false }: ToolCallCardProps) {
+  const [expanded, setExpanded] = useState(active)
+  const previousActive = useRef(active)
   const meta = STATUS_META[status]
   const Icon = meta.icon
   const { action, target } = describeToolCall(name, args)
-  const stats = describeToolStats(name, args)
-  const statsTitle = stats
-    ? stats.lines !== undefined
-      ? `写入 ${stats.lines} 行`
-      : `新增 ${stats.added ?? 0} 行，删除 ${stats.removed ?? 0} 行`
-    : undefined
+  const stats = describeToolStats(name, args, output)
+
+  // 只在「轮到这个调用」与「这一步跑完」时翻转，其余时间尊重用户的手动开关
+  useEffect(() => {
+    if (previousActive.current === active) return
+    previousActive.current = active
+    setExpanded(active)
+  }, [active])
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
       <button
         type="button"
         title={name}
+        aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-center gap-2 px-2.5 py-2 text-xs transition-colors hover:bg-surface-hover"
       >
@@ -62,14 +72,18 @@ export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) 
           </span>
         )}
         {stats && (
-          <span className="shrink-0 tabular-nums" title={statsTitle}>
-            {stats.lines !== undefined ? (
-              <span className="text-fg-muted">· {stats.lines} 行</span>
-            ) : (
+          <span className="shrink-0 tabular-nums">
+            {stats.lines !== undefined && <span className="text-fg-muted">· {stats.lines} 行</span>}
+            {stats.added !== undefined && (
               <>
-                <span className="text-emerald-400">+{stats.added ?? 0}</span>{' '}
+                <span className="text-emerald-400">+{stats.added}</span>{' '}
                 <span className="text-red-400">-{stats.removed ?? 0}</span>
               </>
+            )}
+            {stats.exitCode !== undefined && (
+              <span className="text-red-400" title="命令返回非 0 退出码">
+                退出码 {stats.exitCode}
+              </span>
             )}
           </span>
         )}
@@ -77,16 +91,8 @@ export function ToolCallCard({ name, args, status, output }: ToolCallCardProps) 
       </button>
 
       {expanded && (
-        <div className="space-y-2 border-t border-border px-2.5 py-2">
-          <p className="font-mono text-[11px] text-fg-muted">{name}</p>
-          <pre className="max-h-40 overflow-auto rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
-            {formatToolArgs(args)}
-          </pre>
-          {output && (
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
-              {output}
-            </pre>
-          )}
+        <div className="border-t border-border px-2.5 py-2">
+          <ToolCallDetail name={name} args={args} output={output} />
         </div>
       )}
     </div>

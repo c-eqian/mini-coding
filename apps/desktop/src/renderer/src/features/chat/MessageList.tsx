@@ -7,6 +7,8 @@ import { LOCAL_MESSAGE_PREFIX } from '@renderer/stores/chat'
 import { MessageItem, StreamingMessage, type ToolResultMap } from './MessageItem'
 import { ChoicePrompt } from './ChoicePrompt'
 import { ToolCallGroup, type ToolCallItem } from './ToolCallGroup'
+import { TurnSummary } from './TurnSummary'
+import { collectTurnChanges, isEmptyChanges, type TurnChanges } from './turnChanges'
 
 interface MessageListProps {
   messages: Message[]
@@ -25,8 +27,8 @@ interface MessageListProps {
 
 /** 渲染行：普通消息，或一组「只带工具调用」的助手消息 */
 type Row =
-  | { kind: 'message'; message: Message; hideReasoning?: boolean }
-  | { kind: 'ops'; key: string; messages: Message[]; extraReasoning?: string }
+  | { kind: 'message'; message: Message; hideReasoning?: boolean; changes?: TurnChanges }
+  | { kind: 'ops'; key: string; messages: Message[]; extraReasoning?: string; changes?: TurnChanges }
 
 /** 消息流：生成中固定在底部，容器在新内容到达时自动跟随 */
 export function MessageList({
@@ -110,8 +112,41 @@ export function MessageList({
       next.hideReasoning = true
     }
 
+    // 「本轮改动」按轮聚合：一条用户消息之后、下一条用户消息之前的调用都算同一轮。
+    // 一轮里可能夹着好几段过程和多条正文，改动只挂在落点那一行上，避免同一份改动出现多次。
+    let turnCalls: ToolCallItem[] = []
+    let anchor: Row | null = null
+
+    const flushTurn = (): void => {
+      if (anchor && turnCalls.length > 0) {
+        const changes = collectTurnChanges(turnCalls)
+        if (!isEmptyChanges(changes)) anchor.changes = changes
+      }
+      turnCalls = []
+      anchor = null
+    }
+
+    for (const row of list) {
+      if (row.kind === 'message' && row.message.role === 'user') {
+        flushTurn()
+        continue
+      }
+
+      // 正文助手消息优先作为落点：改动显示在结论下方比显示在过程里更合理
+      if (row.kind === 'message') {
+        turnCalls.push(...callsOf([row.message], toolResults, toolProgress))
+        anchor = row
+        continue
+      }
+
+      turnCalls.push(...callsOf(row.messages, toolResults, toolProgress))
+      if (!anchor) anchor = row
+    }
+
+    flushTurn()
+
     return list
-  }, [visible])
+  }, [visible, toolResults, toolProgress])
 
   // 只有「当前这一轮」的操作组跟随生成状态：生成中展开，结束后收起
   const streaming = draft !== null
@@ -147,6 +182,7 @@ export function MessageList({
               toolResults={toolResults}
               toolProgress={toolProgress}
               hideReasoning={row.hideReasoning}
+              changes={row.changes}
               onStartPlan={onStartPlan}
               // 还没落库的占位消息没有真实 id，回退无从下手
               onRewind={row.message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
@@ -156,6 +192,7 @@ export function MessageList({
               key={row.key}
               messages={row.messages}
               extraReasoning={row.extraReasoning}
+              changes={row.changes}
               toolResults={toolResults}
               toolProgress={toolProgress}
               expanded={streaming && row.key === lastOpsKey}
@@ -195,26 +232,15 @@ export function MessageList({
   )
 }
 
-/** 把若干条「只有工具调用」的消息合成一组操作；生成本轮展开，结束后收起 */
-function OpsRow({
-  messages,
-  extraReasoning,
-  toolResults,
-  toolProgress,
-  expanded
-}: {
-  messages: Message[]
-  extraReasoning?: string
-  toolResults: ToolResultMap
+/** 把若干条「只有工具调用」的消息拍平成调用列表；实时进度优先于落库结果 */
+function callsOf(
+  messages: Message[],
+  toolResults: ToolResultMap,
   toolProgress: Record<string, ToolCallProgress>
-  expanded: boolean
-}) {
+): ToolCallItem[] {
   const calls: ToolCallItem[] = []
-  const reasoning: string[] = []
 
   for (const message of messages) {
-    if (message.reasoning?.trim()) reasoning.push(message.reasoning.trim())
-
     for (const call of message.toolCalls ?? []) {
       const result = toolResults.get(call.id)
       calls.push({
@@ -228,7 +254,38 @@ function OpsRow({
     }
   }
 
+  return calls
+}
+
+/** 把若干条「只有工具调用」的消息合成一组操作；生成本轮展开，结束后收起 */
+function OpsRow({
+  messages,
+  extraReasoning,
+  changes,
+  toolResults,
+  toolProgress,
+  expanded
+}: {
+  messages: Message[]
+  extraReasoning?: string
+  changes?: TurnChanges
+  toolResults: ToolResultMap
+  toolProgress: Record<string, ToolCallProgress>
+  expanded: boolean
+}) {
+  const calls = callsOf(messages, toolResults, toolProgress)
+  const reasoning: string[] = []
+
+  for (const message of messages) {
+    if (message.reasoning?.trim()) reasoning.push(message.reasoning.trim())
+  }
+
   if (extraReasoning) reasoning.push(extraReasoning)
 
-  return <ToolCallGroup expanded={expanded} calls={calls} reasoning={reasoning.join('\n\n')} />
+  return (
+    <div>
+      <ToolCallGroup expanded={expanded} calls={calls} reasoning={reasoning.join('\n\n')} />
+      {changes && <TurnSummary changes={changes} />}
+    </div>
+  )
 }

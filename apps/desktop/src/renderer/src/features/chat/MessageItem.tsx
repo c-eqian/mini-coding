@@ -1,18 +1,17 @@
 import { useState } from 'react'
-import { AlertCircle, Eye, History, RotateCcw, Square, Undo2 } from 'lucide-react'
-import type { Message, ToolStatus } from '@mini-coding/shared'
+import { AlertCircle, History, RotateCcw, Square, Undo2 } from 'lucide-react'
+import type { Message } from '@mini-coding/shared'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
 import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { useChatStore } from '@renderer/stores/chat'
-import { usePreviewStore } from '@renderer/stores/preview'
-import { useProjectStore } from '@renderer/stores/project'
-import { collectArtifacts } from './artifacts'
 import { Markdown } from './Markdown'
 import { PlanCard } from './PlanCard'
 import { ThinkingBlock } from './ThinkingBlock'
 import { ToolCallGroup } from './ToolCallGroup'
+import { TurnSummary } from './TurnSummary'
+import type { TurnChanges } from './turnChanges'
 
 /** 工具调用 id -> 已落库的工具结果消息 */
 export type ToolResultMap = Map<string, Message>
@@ -24,6 +23,8 @@ interface MessageItemProps {
   toolProgress: Record<string, ToolCallProgress>
   /** 思考已经并进「本轮过程」块时，这里不再单独渲染 */
   hideReasoning?: boolean
+  /** 这一轮动过的文件与命令，由消息列表汇总后传进来 */
+  changes?: TurnChanges
   /** 从这条用户消息回退；不传则不显示回退入口 */
   onRewind?: (messageId: string) => void
   /** 方案卡上的「开始实施」；不传则不显示该按钮 */
@@ -36,18 +37,13 @@ export function MessageItem({
   toolResults,
   toolProgress,
   hideReasoning = false,
+  changes,
   onRewind,
   onStartPlan
 }: MessageItemProps) {
-  const openPreview = usePreviewStore((state) => state.open)
   const checkpoints = useChatStore((state) => state.checkpoints)
   const rollbackCheckpoint = useChatStore((state) => state.rollbackCheckpoint)
   const [confirming, setConfirming] = useState(false)
-
-  // 工具调用里的路径是相对工作目录的，预览时需要补全
-  const workspaceRoot = useProjectStore(
-    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
-  )
 
   // 这条用户消息那一回合留下的磁盘检查点；重试过多次时取最新的一条
   const checkpoint =
@@ -107,12 +103,6 @@ export function MessageItem({
     )
   }
 
-  // 这条消息里写成功的、类型可预览的文件
-  const artifacts = collectArtifacts(message.toolCalls, (callId) => {
-    const status = toolProgress[callId]?.status ?? toolResults.get(callId)?.toolStatus
-    return (status ?? null) as ToolStatus | null
-  })
-
   return (
     <div className="group/message flex justify-start">
       <div className="max-w-[92%] min-w-0">
@@ -129,67 +119,50 @@ export function MessageItem({
           <div className="rounded-card rounded-bl-sm border border-border bg-surface-raised px-3.5 py-2.5">
             {message.content && <Markdown content={message.content} />}
 
-          {message.toolCalls && message.toolCalls.length > 0 && (
-            <div className="mt-2">
-              <ToolCallGroup
-                expanded={false}
-                calls={message.toolCalls.map((call) => {
-                  const result = toolResults.get(call.id)
-                  return {
-                    key: call.id,
-                    name: call.name,
-                    args: call.arguments,
-                    status:
-                      toolProgress[call.id]?.status ??
-                      result?.toolStatus ??
-                      ('running' as ToolCallStatus),
-                    output: toolProgress[call.id]?.output ?? result?.content ?? ''
-                  }
-                })}
-              />
-            </div>
-          )}
+            {message.toolCalls && message.toolCalls.length > 0 && (
+              <div className="mt-2">
+                <ToolCallGroup
+                  expanded={false}
+                  calls={message.toolCalls.map((call) => {
+                    const result = toolResults.get(call.id)
+                    return {
+                      key: call.id,
+                      name: call.name,
+                      args: call.arguments,
+                      status:
+                        toolProgress[call.id]?.status ??
+                        result?.toolStatus ??
+                        ('running' as ToolCallStatus),
+                      output: toolProgress[call.id]?.output ?? result?.content ?? ''
+                    }
+                  })}
+                />
+              </div>
+            )}
 
-          {artifacts.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {artifacts.map((artifact) => (
-                <button
-                  key={artifact.path}
-                  type="button"
-                  onClick={() => openPreview(artifact.path, workspaceRoot)}
-                  title={artifact.path}
-                  className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-                >
-                  <Eye size={11} />
-                  预览
-                  <span className="max-w-[180px] truncate font-mono">{artifact.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
+            {changes && <TurnSummary changes={changes} />}
 
-          {message.usage && (
-            <p
-              className="mt-2 text-[11px] text-fg-muted"
-              title={`精确值：本次 ${exactTokens(message.usage.totalTokens)}（输入 ${exactTokens(
-                message.usage.promptTokens
-              )} / 输出 ${exactTokens(message.usage.completionTokens)}）`}
-            >
-              本次消耗 {formatTokens(message.usage.totalTokens)} tokens（输入{' '}
-              {formatTokens(message.usage.promptTokens)} / 输出{' '}
-              {formatTokens(message.usage.completionTokens)}）
-            </p>
-          )}
+            {/* 用量与复制都收进悬停行：结论留下，计数让人自己按需看 */}
+            {(message.usage || message.content.trim().length > 0) && (
+              <div className="mt-2 flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
+                {message.usage && (
+                  <span
+                    className="text-[11px] text-fg-muted"
+                    title={`精确值：本次 ${exactTokens(message.usage.totalTokens)}（输入 ${exactTokens(
+                      message.usage.promptTokens
+                    )} / 输出 ${exactTokens(message.usage.completionTokens)}）`}
+                  >
+                    {formatTokens(message.usage.totalTokens)} tokens（输入{' '}
+                    {formatTokens(message.usage.promptTokens)} / 输出{' '}
+                    {formatTokens(message.usage.completionTokens)}）
+                  </span>
+                )}
 
-          {message.content.trim().length > 0 && (
-            <div className="mt-2 flex justify-end">
-              <CopyButton
-                label="复制回答"
-                text={() => message.content}
-                className="opacity-0 transition-opacity group-hover/message:opacity-100 focus:opacity-100"
-              />
-            </div>
-          )}
+                {message.content.trim().length > 0 && (
+                  <CopyButton label="复制回答" text={() => message.content} />
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -207,7 +180,7 @@ interface StreamingMessageProps {
 /** 生成中的回答：思考块 + 正文 + 工具卡片 + 停止入口 */
 export function StreamingMessage({ content, reasoning, calls, onStop }: StreamingMessageProps) {
   return (
-    <div className="flex justify-start">
+    <div className="group/stream flex justify-start">
       <div className="min-w-0 max-w-[92%]">
         {(reasoning.length > 0 || calls.length > 0) && (
           <div className="mb-2">
@@ -232,14 +205,16 @@ export function StreamingMessage({ content, reasoning, calls, onStop }: Streamin
             <p className="text-sm text-fg-muted">正在生成…</p>
           )}
 
-          <button
-            type="button"
-            onClick={onStop}
-            className="mt-2 flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-          >
-            <Square size={10} />
-            停止生成
-          </button>
+          <div className="mt-2 flex justify-end opacity-0 transition-opacity group-hover/stream:opacity-100 focus-within:opacity-100">
+            <button
+              type="button"
+              onClick={onStop}
+              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              <Square size={10} />
+              停止生成
+            </button>
+          </div>
         </div>
       </div>
     </div>

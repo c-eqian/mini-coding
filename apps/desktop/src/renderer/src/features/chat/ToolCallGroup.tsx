@@ -77,6 +77,18 @@ function summarize(calls: ToolCallItem[]): { text: string; failed: number; runni
 }
 
 /**
+ * 正在跑的那一步：最后一个还没落定的调用。
+ * 组展开时只把它打开，走完的上一步自动收起，屏幕不会越滚越长。
+ */
+function activeKeyOf(calls: ToolCallItem[]): string | null {
+  for (let index = calls.length - 1; index >= 0; index -= 1) {
+    const status = calls[index].status
+    if (status === 'running' || status === 'awaiting-permission') return calls[index].key
+  }
+  return null
+}
+
+/**
  * 本轮过程：思考 + 工具操作合成一块。
  * 生成中展开、输出结束后收起——用户先看着它一步步做，结论出来后只留一行摘要。
  */
@@ -96,6 +108,7 @@ export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroup
   if (calls.length === 0 && !thinking) return null
 
   const summary = summarize(calls)
+  const activeKey = activeKeyOf(calls)
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface-raised/50">
@@ -111,7 +124,11 @@ export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroup
           className={cn('shrink-0 transition-transform', open && 'rotate-90')}
         />
 
-        {thinking ? <Brain size={12} className="shrink-0" /> : <Wrench size={12} className="shrink-0" />}
+        {thinking ? (
+          <Brain size={12} className="shrink-0" />
+        ) : (
+          <Wrench size={12} className="shrink-0" />
+        )}
 
         <span className="shrink-0">
           {calls.length > 0 ? `本轮过程 · ${calls.length} 项操作` : '思考过程'}
@@ -148,6 +165,7 @@ export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroup
                   args={call.args}
                   status={call.status}
                   output={call.output}
+                  active={call.key === activeKey}
                 />
               ))}
             </div>

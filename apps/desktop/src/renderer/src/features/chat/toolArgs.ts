@@ -1,6 +1,9 @@
 /** 展开一次调用时优先展示的参数字段 */
 const HINT_KEYS = ['path', 'command', 'pattern', 'cwd']
 
+/** 写入内容在卡片里最多预览这么多行，超出的部分只报总行数 */
+const CONTENT_PREVIEW_LINES = 40
+
 /** 把模型给出的参数 JSON 格式化后展示 */
 export function formatToolArgs(raw: string): string {
   if (!raw.trim()) return '（无参数）'
@@ -26,6 +29,11 @@ function stringField(parsed: Record<string, unknown> | null, key: string): strin
   return typeof value === 'string' ? value : ''
 }
 
+/** 取参数里的某个字符串字段，参数不合法时给空串 */
+export function toolArg(raw: string, key: string): string {
+  return stringField(parseArgs(raw), key)
+}
+
 /** 从参数里挑一个最能说明这次调用在做什么的值 */
 export function describeToolArgs(raw: string): string {
   const parsed = parseArgs(raw)
@@ -49,11 +57,13 @@ export interface ToolCallDescription {
 
 /** 写/改这类操作的体量，用来在折叠行上直接说清「动了多少」 */
 export interface ToolCallStats {
-  /** 写入的行数（write_file） */
+  /** 行数：写入的正文行数，或读出来的内容行数 */
   lines?: number
   /** 新增 / 删除的行数（edit_file） */
   added?: number
   removed?: number
+  /** 命令的退出码；只在非 0 时给出 */
+  exitCode?: number
 }
 
 /** 行数按内容算，忽略结尾换行带来的空行 */
@@ -62,8 +72,25 @@ function countLines(text: string): number {
   return trimmed === '' ? 0 : trimmed.split('\n').length
 }
 
-/** 这次调用改了多少行；不是写类操作时返回 null */
-export function describeToolStats(name: string, raw: string): ToolCallStats | null {
+/** 读取类工具的输出每行形如「12: 内容」，据此知道读了多少行 */
+function readOutputLines(output: string): number | null {
+  const match = output.match(/^\d+: /gm)
+  return match ? match.length : null
+}
+
+/** 命令输出首行固定是「退出码：N」；取不到就不给 */
+export function commandExitCode(output: string): number | null {
+  const match = /^退出码：(-?\d+)/m.exec(output)
+  if (!match) return null
+  const code = Number(match[1])
+  return Number.isFinite(code) ? code : null
+}
+
+/**
+ * 这次调用动多少东西。
+ * 写入与编辑从参数算，读取与执行得看结果，所以把输出也传进来。
+ */
+export function describeToolStats(name: string, raw: string, output = ''): ToolCallStats | null {
   const parsed = parseArgs(raw)
 
   if (name === 'write_file') {
@@ -76,6 +103,16 @@ export function describeToolStats(name: string, raw: string): ToolCallStats | nu
     const newText = stringField(parsed, 'new_string')
     if (!oldText && !newText) return null
     return { added: countLines(newText), removed: countLines(oldText) }
+  }
+
+  if (name === 'read_file') {
+    const lines = readOutputLines(output)
+    return lines === null ? null : { lines }
+  }
+
+  if (name === 'run_command') {
+    const exitCode = commandExitCode(output)
+    return exitCode === null || exitCode === 0 ? null : { exitCode }
   }
 
   return null
@@ -132,4 +169,88 @@ export function describeToolCall(name: string, raw: string): ToolCallDescription
       }
       return { action: name, target: describeToolArgs(raw) }
   }
+}
+
+/** 展开区的差异行 */
+export interface DiffRow {
+  kind: 'add' | 'remove' | 'context'
+  text: string
+}
+
+/**
+ * 展开一次调用时的正文。
+ * 不同的工具该看的东西不一样：写文件看正文、改文件看增删、跑命令看命令本身，
+ * 所以这里按工具给出对应的一块，而不是把参数 JSON 直接铺开。
+ */
+export interface ToolDetail {
+  command: { command: string; cwd: string } | null
+  diff: DiffRow[] | null
+  content: { lines: string[]; total: number } | null
+  /** 结果正文；写类操作与参数重复时不给 */
+  output: string | null
+}
+
+/** 只对比首尾相同的行，中间按「先删后增」给出 */
+function textDiff(before: string, after: string): DiffRow[] {
+  const old = before === '' ? [] : before.split('\n')
+  const next = after === '' ? [] : after.split('\n')
+
+  let head = 0
+  while (head < old.length && head < next.length && old[head] === next[head]) head += 1
+
+  let tail = 0
+  while (
+    tail < old.length - head &&
+    tail < next.length - head &&
+    old[old.length - 1 - tail] === next[next.length - 1 - tail]
+  ) {
+    tail += 1
+  }
+
+  const rows: DiffRow[] = []
+  for (let index = 0; index < head; index += 1) {
+    rows.push({ kind: 'context', text: old[index] })
+  }
+  for (const text of old.slice(head, old.length - tail)) rows.push({ kind: 'remove', text })
+  for (const text of next.slice(head, next.length - tail)) rows.push({ kind: 'add', text })
+  for (let index = tail; index > 0; index -= 1) {
+    rows.push({ kind: 'context', text: old[old.length - index] })
+  }
+
+  return rows
+}
+
+/** 按工具决定展开后看到什么 */
+export function buildToolDetail(name: string, raw: string, output: string): ToolDetail {
+  const parsed = parseArgs(raw)
+  const empty: ToolDetail = { command: null, diff: null, content: null, output: null }
+
+  if (name === 'edit_file') {
+    return {
+      ...empty,
+      diff: textDiff(stringField(parsed, 'old_string'), stringField(parsed, 'new_string'))
+    }
+  }
+
+  if (name === 'write_file') {
+    const content = stringField(parsed, 'content')
+    if (!content) return empty
+    const lines = content.split('\n')
+    return {
+      ...empty,
+      content: { lines: lines.slice(0, CONTENT_PREVIEW_LINES), total: lines.length }
+    }
+  }
+
+  if (name === 'run_command') {
+    const command = stringField(parsed, 'command')
+    return {
+      ...empty,
+      command: command ? { command, cwd: stringField(parsed, 'cwd') } : null,
+      output: output || null
+    }
+  }
+
+  // 其余工具的结果本身就是要看的东西：读取的正文、搜索结果、外部工具的返回
+  return { ...empty, output: output || null }
 }
