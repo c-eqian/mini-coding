@@ -16,7 +16,10 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      # changelogithub 需要完整提交历史才能算出这版改了什么
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # 版本以 package.json 的 packageManager 为准，这里不要再写 version，
       # 否则会和它冲突（action-setup 会直接报 Multiple versions of pnpm specified）。
@@ -29,6 +32,20 @@ jobs:
 
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
+
+      # 产物版本取自 apps/desktop/package.json，不是 tag 名。
+      # 两者不一致时客户端会永远认为「已是最新」，所以在花几分钟打包之前先拦住。
+      - name: 校验 tag 与版本号一致
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::tag ($tag) 与 apps/desktop/package.json ($pkg) 不一致，请用 pnpm release 发版"
+            exit 1
+          fi
+          echo "版本一致：$pkg"
 
       - name: 类型检查
         run: pnpm typecheck
@@ -55,14 +72,24 @@ jobs:
             apps/desktop/dist-app/*.exe
             apps/desktop/dist-app/latest.yml
 
+      # 只取这一版的段落作为 Release 说明。
+      # 用 -r 1 而不是从 CHANGELOG.md 里截取，是因为 tag 已在本地，按 tag 生成比解析 Markdown 可靠。
+      - name: 生成 Release 说明
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: pnpm changelog --stdout -r 1 > "${GITHUB_WORKSPACE}/.release-notes.md"
+
       # 打 tag 时把安装包与 latest.yml 一起挂到 Release：
       # latest.yml 就是更新源要的索引文件，和安装包放在一起即可。
+      # body_path 让 Release 说明取自按 Conventional Commits 分组的 CHANGELOG 段落，
+      # 客户端的更新弹窗会读 releaseNotes 显示「这版改了什么」。
       - name: 发布到 Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           # 缺文件只警告，不要因此判定发布失败
           fail_on_unmatched_files: false
+          body_path: ${{ github.workspace }}/.release-notes.md
           files: |
             apps/desktop/dist-app/*.exe
             apps/desktop/dist-app/latest.yml
