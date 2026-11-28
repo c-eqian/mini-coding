@@ -52,8 +52,10 @@ interface ChatState {
   toolProgress: Record<string, ToolCallProgress>
   /** 等待用户确认的工具调用 */
   permission: PermissionRequest | null
-  /** 计划模式下等用户挑方案的请求 */
+  /** 计划模式下等用户挑方案的请求；一次只呈现一个，其余排队 */
   choice: ChoiceRequest | null
+  /** 还没轮到的选择请求，答完当前这个自动接上下一个 */
+  choiceQueue: ChoiceRequest[]
   /** 本会话的权限模式，生成过程中也能切，切完立刻生效 */
   permissionMode: PermissionMode
   /** 通用里配的「新会话默认模式」，没有会话时界面显示它 */
@@ -159,6 +161,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   toolProgress: {},
   permission: null,
   choice: null,
+  choiceQueue: [],
   permissionMode: 'ask',
   defaultPermissionMode: 'ask',
   notice: null,
@@ -188,11 +191,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (current && current.requestId === requestId) useChatStore.setState({ permission: null })
     })
     const offChoice = window.api.choice.onRequest((request) => {
-      useChatStore.setState({ choice: request })
+      // 同一轮里可能连续问好几件事：先来的显示，后来的排队，避免互相覆盖
+      const current = useChatStore.getState().choice
+      if (!current) {
+        useChatStore.setState({ choice: request })
+        return
+      }
+      useChatStore.setState((state) => ({ choiceQueue: [...state.choiceQueue, request] }))
     })
     const offChoiceCancelled = window.api.choice.onCancelled(({ requestId }) => {
-      const current = useChatStore.getState().choice
-      if (current && current.requestId === requestId) useChatStore.setState({ choice: null })
+      useChatStore.setState((state) => {
+        if (state.choice?.requestId === requestId) {
+          // 当前这个被取消，队列里的顶上
+          const [next, ...rest] = state.choiceQueue
+          return { choice: next ?? null, choiceQueue: rest }
+        }
+        return { choiceQueue: state.choiceQueue.filter((item) => item.requestId !== requestId) }
+      })
     })
     unsubscribe = () => {
       offStream()
@@ -226,6 +241,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         draft: null,
         permission: null,
         choice: null,
+        choiceQueue: [],
         toolProgress: {},
         checkpoints: []
       })
@@ -247,6 +263,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         draft: null,
         permission: null,
         choice: null,
+        choiceQueue: [],
         toolProgress: {}
       })
       refreshContextUsage(session.id)
@@ -360,7 +377,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // 一轮都没中止，说明它早就结束了——把残留的生成状态收掉，别一直显示「生成中」
       if (aborted === 0) {
         const messages = await window.api.message.list(sessionId ?? '')
-        useChatStore.setState({ messages, draft: null, permission: null, choice: null, toolProgress: {} })
+        useChatStore.setState({
+          messages,
+          draft: null,
+          permission: null,
+          choice: null,
+          choiceQueue: [],
+          toolProgress: {}
+        })
       }
     } catch (error) {
       set({ notice: `停止失败：${error instanceof Error ? error.message : String(error)}` })
@@ -383,7 +407,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const request = get().choice
     if (!request) return
 
-    set({ choice: null })
+    // 答完立刻接上排队的下一个；最后一个答完才真正清空
+    const [next, ...rest] = get().choiceQueue
+    set({ choice: next ?? null, choiceQueue: rest })
+
     await window.api.choice.respond({ requestId: request.requestId, index })
   },
 

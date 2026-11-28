@@ -84,12 +84,13 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
         {request.options.map((option, index) => {
           const selected = chosen === index
           const dimmed = chosen !== null && !selected
+          const recommended = request.recommendedIndex === index
 
           return (
             <button
               key={option.title}
               type="button"
-              aria-label={`选择方案：${option.title}`}
+              aria-label={`选择方案：${option.title}${recommended ? '（推荐）' : ''}`}
               aria-pressed={selected}
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => choose(index)}
@@ -97,7 +98,9 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
                 'flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors',
                 selected
                   ? 'border-primary/50 bg-primary/10'
-                  : 'border-border hover:bg-surface-hover',
+                  : recommended
+                    ? 'border-primary/30 hover:bg-surface-hover'
+                    : 'border-border hover:bg-surface-hover',
                 dimmed && 'opacity-40'
               )}
             >
@@ -113,13 +116,20 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="block text-xs text-fg">{option.title}</span>
+                <span className="block text-xs text-fg">
+                  {option.title}
+                  {recommended && (
+                    <span className="ml-1.5 rounded bg-primary/15 px-1 py-px align-middle text-[10px] leading-none text-primary">
+                      推荐
+                    </span>
+                  )}
+                </span>
                 <span className="mt-0.5 block whitespace-pre-wrap text-[11px] leading-snug text-fg-muted">
                   {option.summary}
                 </span>
                 {option.tradeoffs && option.tradeoffs.length > 0 && (
                   <span className="mt-1 block text-[11px] leading-snug text-fg-muted/80">
-                    {option.tradeoffs.map((item) => `· ${item}`).join('\n')}
+                    {option.tradeoffs.join(' · ')}
                   </span>
                 )}
               </span>
@@ -127,6 +137,10 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
           )
         })}
       </div>
+
+      {request.recommendReason && (
+        <p className="mt-1.5 text-[11px] leading-snug text-fg-muted/80">{request.recommendReason}</p>
+      )}
 
       <div className="mt-2 flex justify-end">
         <button

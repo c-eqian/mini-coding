@@ -42,7 +42,9 @@ export function createChoiceGate(notify: (request: ChoiceRequest) => void): Choi
           sessionId: input.sessionId,
           question: input.prompt.question,
           research: input.prompt.research ?? null,
-          options: input.prompt.options
+          options: input.prompt.options,
+          recommendedIndex: input.prompt.recommendedIndex ?? null,
+          recommendReason: input.prompt.recommendReason ?? null
         })
       })
     }

@@ -33,6 +33,10 @@ export interface ChoicePrompt {
   /** 调研到的现状与参考做法 */
   research?: string | null
   options: ChoiceOption[]
+  /** 推荐哪一条（从 0 开始）；多方案时由模型给出 */
+  recommendedIndex?: number | null
+  /** 为什么推荐它，一句话 */
+  recommendReason?: string | null
 }
 
 export interface ChoiceOutcome {

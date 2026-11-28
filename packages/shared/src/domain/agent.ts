@@ -113,7 +113,11 @@ export const choiceRequestSchema = z.object({
   question: z.string(),
   /** 调研到的现状与参考做法，供用户判断 */
   research: z.string().nullable().optional(),
-  options: z.array(choiceOptionSchema).min(1)
+  options: z.array(choiceOptionSchema).min(1),
+  /** 推荐哪一条（从 0 开始） */
+  recommendedIndex: z.number().int().nonnegative().nullable().optional(),
+  /** 为什么推荐它，一句话 */
+  recommendReason: z.string().nullable().optional()
 })
 
 export type ChoiceRequest = z.infer<typeof choiceRequestSchema>
