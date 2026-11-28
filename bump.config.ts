@@ -15,5 +15,11 @@ export default defineConfig({
   execute: 'pnpm release:prepare',
   commit: 'chore(release): v{version}',
   tag: 'v{version}',
-  push: true
+  push: true,
+  /**
+   * execute 生成的 CHANGELOG.md 不在 bumpp 自己改的文件列表里，
+   * 只靠它默认的 git add 会漏掉，提交里就只剩两个 package.json。
+   * git commit --all 让这次提交带上工作区里全部改动（发版前工作区必须是干净的）。
+   */
+  all: true
 })
