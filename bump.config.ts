@@ -7,9 +7,12 @@ import { defineConfig } from 'bumpp'
  */
 export default defineConfig({
   files: ['apps/desktop/package.json', 'package.json'],
-  // 顺序即执行序：先检查、再生成 CHANGELOG，全部通过才 commit。
-  // bump 已完成，所以 CHANGELOG 段落里读到的是新版本号。
-  execute: 'pnpm typecheck && pnpm lint && pnpm changelog',
+  /**
+   * 走 npm 脚本而不是直接写 'a && b && c'：
+   * bumpp 在自己的进程里执行这条命令，Windows 上不经过 shell，
+   * && 会被当成 tsc 的参数传进去。交给 pnpm 解释才跨平台一致。
+   */
+  execute: 'pnpm release:prepare',
   commit: 'chore(release): v{version}',
   tag: 'v{version}',
   push: true
