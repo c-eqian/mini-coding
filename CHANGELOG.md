@@ -1,3 +1,24 @@
+## [1.1.0](https://github.com/c-eqian/mini-coding/compare/v1.0.0...v1.1.0) (2026-11-28)
+
+### Features
+
+* **agent:** 新增会话级权限模式支持计划与询问切换 ([d031306](https://github.com/c-eqian/mini-coding/commit/d0313065179232f9e3529202dafbdd4d34e33fc3))
+* **chat:** 工具调用卡片展示行数统计并优化描述文案 ([5bf03d0](https://github.com/c-eqian/mini-coding/commit/5bf03d0d64ce5a430b3a60f81eaf56c88ac8a034))
+* **plan:** 新增候选方案推荐标记与选择请求排队 ([d5cedaf](https://github.com/c-eqian/mini-coding/commit/d5cedaf832fa366fce57d3d2d1e315c10e94396f))
+* **plan:** 新增计划模式候选方案选择与方案卡展示 ([e4a84c7](https://github.com/c-eqian/mini-coding/commit/e4a84c799411cdddcb8a9577a9118a563aafe12f))
+* **preview:** 新增 HTML 代码块直接预览并随会话清理预览产物 ([3e9bf27](https://github.com/c-eqian/mini-coding/commit/3e9bf27b6423bf8744ec010e91420731b56d6d70))
+* **update:** 支持 GitHub Releases 作为应用更新源 ([4abe3c4](https://github.com/c-eqian/mini-coding/commit/4abe3c41dc98d940eb0cbe49041fbd93488fce51))
+* **update:** 支持 GitHub Releases 作为应用更新源 ([91035c3](https://github.com/c-eqian/mini-coding/commit/91035c3e231d84efb909b55892759a0b45a102ef))
+* **update:** 重构更新机制为静默检查并引入弹窗交互 ([016bdd9](https://github.com/c-eqian/mini-coding/commit/016bdd9839f1d7a23854c1e4f9765cb58718be1c))
+
+### Bug Fixes
+
+* **agent:** 修复停止生成无响应及用量数字展示优化 ([7610289](https://github.com/c-eqian/mini-coding/commit/761028945a7b33a6473610f60e4dd47a69c79685))
+* **chat:** 修复中断请求参数校验及斜杠命令输入逻辑 ([13dc44f](https://github.com/c-eqian/mini-coding/commit/13dc44fc39809e34678bef5fe9387d1cf4ead2e7))
+* **preview:** 修复预览面板拖拽调整宽度时指针被 iframe 捕获导致卡住 ([9975caa](https://github.com/c-eqian/mini-coding/commit/9975caac7de413c07af1ed2f94c4550ae093c7f8))
+* **release:** 补回被回滚掉的 release:prepare 脚本 ([6f801b1](https://github.com/c-eqian/mini-coding/commit/6f801b1955e043d9e18c5dc89014a6bca35eb14e))
+* **release:** 发版提交带上 execute 生成的 CHANGELOG ([0e786e0](https://github.com/c-eqian/mini-coding/commit/0e786e09bc2f480a8a54c5740c85e196456c6de6))
+
 
 
 ## [1.0.0](https://github.com/c-eqian/mini-coding/compare/f860e36574b13186be9a2bb838007313b219d9ba...v1.0.0) (2026-11-20)
