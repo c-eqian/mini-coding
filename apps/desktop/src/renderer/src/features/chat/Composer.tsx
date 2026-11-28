@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import type { WorkspaceFile } from '@mini-coding/shared'
 import { isImagePath } from '@mini-coding/shared'
-import { cn } from '@renderer/lib/cn'
 import { useChatStore } from '@renderer/stores/chat'
 import { useLayoutStore } from '@renderer/stores/layout'
 import { usePluginStore } from '@renderer/stores/plugin'
@@ -489,50 +488,18 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
             <div className="flex min-w-0 items-center gap-1">
               <button
                 type="button"
-                aria-label="命令面板"
-                title="输入 / 查看可用命令与技能"
-                onClick={() =>
-                  setValue((current) => (current.trim() ? `${current.replace(/\s+$/, '')} /` : '/'))
-                }
-                className={cn(
-                  'grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-sm transition-colors',
-                  slashOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
-                )}
-              >
-                /
-              </button>
-
-              <button
-                type="button"
-                aria-label="文件引用"
-                title="输入 @ 引用工作区文件"
-                onClick={() => {
-                  setDismissed(false)
-                  setValue((current) => `${current}@`)
-                  areaRef.current?.focus()
-                }}
-                className={cn(
-                  'grid h-7 w-7 shrink-0 place-items-center rounded-md font-mono text-sm transition-colors',
-                  fileOpen ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:text-fg'
-                )}
-              >
-                @
-              </button>
-
-              <PermissionModeSwitcher />
-            </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
                 disabled={disabled}
                 aria-label="插入文件路径"
                 title="插入文件路径"
                 onClick={() => void insertAttachment()}
-                className="grid h-7 w-7 place-items-center rounded-md text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
               >
                 <Paperclip size={14} />
               </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <PermissionModeSwitcher />
 
               {streaming ? (
                 <button

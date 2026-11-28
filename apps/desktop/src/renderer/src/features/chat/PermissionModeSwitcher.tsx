@@ -115,7 +115,7 @@ export function PermissionModeSwitcher() {
         <div
           role="listbox"
           aria-label="权限模式"
-          className="absolute bottom-full left-0 z-50 mb-1 w-[320px] rounded-card border border-border bg-overlay py-1 shadow-xl"
+          className="absolute bottom-full right-0 z-50 mb-1 w-[320px] rounded-card border border-border bg-overlay py-1 shadow-xl"
         >
           {PERMISSION_MODES.map((item, index) => {
             const active = item.id === mode
