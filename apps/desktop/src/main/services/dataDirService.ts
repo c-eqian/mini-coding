@@ -26,7 +26,8 @@ const DATA_ITEMS = [
   'plugins',
   'themes',
   'snapshots',
-  'attachments'
+  'attachments',
+  'previews'
 ]
 
 interface LocationFile {

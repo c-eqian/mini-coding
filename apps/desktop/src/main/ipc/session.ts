@@ -25,6 +25,9 @@ import {
 } from '../services/permissionService'
 import { killShellsForSession } from '../services/shellService'
 import { restoreSession, rewindSession } from '../services/rewindService'
+import { removeAttachmentsForSession } from '../services/attachmentService'
+import { removePreviewDocsForSession } from '../services/previewDocService'
+import { removeSnapshotsForSession } from '../services/snapshotService'
 import { handle } from './handle'
 
 /** 注册会话相关的 IPC 处理器 */
@@ -61,13 +64,21 @@ export function registerSessionIpc(): void {
     return session
   })
 
-  handle(IpcChannels.sessionRemove, (request) => {
+  handle(IpcChannels.sessionRemove, async (request) => {
     const { id } = idInputSchema.parse(request)
     removeSession(id)
     // 会话没了，它的工具授权、权限模式与常驻进程也一并清掉
     clearPermissionGrants(id)
     clearSessionMode(id)
     killShellsForSession(id)
+
+    // 磁盘上的附件、检查点与预览产物跟着会话一起收掉，否则会永久留在数据目录里。
+    // 先删库再删文件：库是真相源，文件删失败最多留垃圾，反过来会出现「会话还在但资料没了」。
+    await Promise.all([
+      removeAttachmentsForSession(id),
+      removeSnapshotsForSession(id),
+      removePreviewDocsForSession(id)
+    ])
   })
 
   handle(IpcChannels.sessionRewind, (request) => {

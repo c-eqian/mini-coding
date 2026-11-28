@@ -120,6 +120,27 @@ export const previewFileInputSchema = z.object({
 export type PreviewFileInput = z.infer<typeof previewFileInputSchema>
 
 /**
+ * 直接渲染一段 HTML，不必先写进项目目录。
+ * 内容落在数据目录的预览缓存下，跟着会话一起清理。
+ */
+export const previewHtmlInputSchema = z.object({
+  /** 内容归属的会话；没有会话就无处存放，调用方应先确保有会话 */
+  sessionId: z.string().min(1),
+  /** 展示用文件名，预览区标题取它 */
+  name: z.string().min(1).default('预览.html'),
+  content: z.string().min(1)
+})
+
+export type PreviewHtmlInput = z.infer<typeof previewHtmlInputSchema>
+
+/** 预览文档落盘后的地址；调用方拿它去走普通的文件预览 */
+export const previewHtmlResultSchema = z.object({
+  path: z.string()
+})
+
+export type PreviewHtmlResult = z.infer<typeof previewHtmlResultSchema>
+
+/**
  * 预览结果：文本走 content，图片走 dataUrl，页面与 PDF 走 url，出错时带 error。
  * url 只对本次确认过的路径签发，协议处理器会再校验一次。
  */

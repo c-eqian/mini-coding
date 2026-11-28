@@ -18,6 +18,7 @@ export function PreviewPanel() {
   const path = usePreviewStore((state) => state.path)
   const root = usePreviewStore((state) => state.root)
   const width = usePreviewStore((state) => state.width)
+  const requestId = usePreviewStore((state) => state.requestId)
   const setWidth = usePreviewStore((state) => state.setWidth)
   const close = usePreviewStore((state) => state.close)
 
@@ -41,7 +42,8 @@ export function PreviewPanel() {
     return () => {
       alive = false
     }
-  }, [path, root])
+    // requestId 让「同一个文件再次点预览」也能重新读盘
+  }, [path, root, requestId])
 
   /**
    * 拖左边缘：往左拖变宽。
@@ -199,7 +201,8 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
   if (preview.kind === 'markdown' && preview.content !== null) {
     return (
       <div className="p-4">
-        <Markdown content={preview.content} />
+        {/* 这里已经在预览区里，再点代码块预览会把自己顶掉 */}
+        <Markdown content={preview.content} allowHtmlPreview={false} />
         {preview.truncated && <TruncatedNote />}
       </div>
     )

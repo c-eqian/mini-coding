@@ -60,6 +60,8 @@ import type {
   Project,
   ProviderPreset,
   PreviewFileInput,
+  PreviewHtmlInput,
+  PreviewHtmlResult,
   QuickSettings,
   QuickState,
   QuickSubmitInput,
@@ -209,6 +211,8 @@ export const IpcChannels = {
 
   // 文件预览
   filePreview: 'file:preview',
+  // 直接预览一段 HTML：内容落在数据目录，不碰项目
+  filePreviewHtml: 'file:preview-html',
   // 选一个本地文件，只回传路径（附件用）
   filePick: 'file:pick',
 
@@ -333,6 +337,7 @@ export interface IpcInvokeContract {
   [IpcChannels.quickHide]: { req: undefined; res: void }
 
   [IpcChannels.filePreview]: { req: PreviewFileInput; res: FilePreview }
+  [IpcChannels.filePreviewHtml]: { req: PreviewHtmlInput; res: PreviewHtmlResult }
   // 返回 null 表示在文件选择框里取消了
   [IpcChannels.filePick]: { req: undefined; res: PickedFile | null }
 

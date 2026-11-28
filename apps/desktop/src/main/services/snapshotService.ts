@@ -62,6 +62,14 @@ function turnDir(sessionId: string, turnId: string): string {
   return join(sessionDir(sessionId), turnId)
 }
 
+/**
+ * 会话被删除时回收它的检查点。
+ * 目录可能从未创建过，删不掉也不算错。
+ */
+export async function removeSnapshotsForSession(sessionId: string): Promise<void> {
+  await rm(sessionDir(sessionId), { recursive: true, force: true }).catch(() => undefined)
+}
+
 /** 开始一次生成的检查点；没有工作目录时不留底 */
 export function beginCheckpoint(
   sessionId: string,

@@ -10,6 +10,11 @@ interface PreviewState {
   path: string | null
   /** 工作目录，用于补全相对路径 */
   root: string | null
+  /**
+   * 每次打开都换一个值。
+   * 同一个文件改完后再次点预览时，path 没变，靠它触发重新读盘。
+   */
+  requestId: number
   width: number
   open: (path: string, root: string | null) => void
   close: () => void
@@ -20,9 +25,11 @@ interface PreviewState {
 export const usePreviewStore = create<PreviewState>((set) => ({
   path: null,
   root: null,
+  requestId: 0,
   width: DEFAULT_WIDTH,
 
-  open: (path, root) => set({ path, root }),
+  open: (path, root) =>
+    set((state) => ({ path, root, requestId: state.requestId + 1 })),
   close: () => set({ path: null }),
 
   setWidth: (width) => {

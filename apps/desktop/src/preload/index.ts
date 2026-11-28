@@ -31,6 +31,7 @@ import {
   type ChoiceRequest,
   type ChoiceRespondInput,
   type PreviewFileInput,
+  type PreviewHtmlInput,
   type QuickSettings,
   type QuickSubmitInput,
   type RunPluginCommandInput,
@@ -145,6 +146,8 @@ const api = {
   file: {
     /** 读取文件并按类型归类，供预览面板展示 */
     preview: (input: PreviewFileInput) => invoke(IpcChannels.filePreview, input),
+    /** 直接预览一段 HTML：存进数据目录的预览缓存，返回该文件路径 */
+    previewHtml: (input: PreviewHtmlInput) => invoke(IpcChannels.filePreviewHtml, input),
     /** 选一个本地文件，只回传路径；取消时返回 null */
     pick: () => invoke(IpcChannels.filePick, undefined)
   },

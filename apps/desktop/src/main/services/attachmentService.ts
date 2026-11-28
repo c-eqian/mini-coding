@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { app } from 'electron'
 import { ATTACHMENT_PREFIX, IMAGE_MEDIA_TYPES } from '@mini-coding/shared'
@@ -47,4 +47,16 @@ export async function readAttachment(
 
   const bytes = await readFile(target).catch(() => null)
   return bytes ? { mediaType, data: bytes.toString('base64') } : null
+}
+
+/**
+ * 会话被删除时回收它的附件目录。
+ * 目录可能从未创建过，删不掉也不算错。
+ */
+export async function removeAttachmentsForSession(sessionId: string): Promise<void> {
+  const root = resolve(attachmentRoot())
+  const target = resolve(root, sessionId)
+  if (target !== root && !target.startsWith(`${root}${sep}`)) return
+
+  await rm(target, { recursive: true, force: true }).catch(() => undefined)
 }
