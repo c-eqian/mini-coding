@@ -41,20 +41,31 @@ export function attachUpdateTarget(webContents: WebContents): UpdateState {
   return state
 }
 
-/** 从环境变量或打包后的 app-update.yml 里读出更新源地址 */
-async function resolveFeedUrl(): Promise<string | null> {
+/**
+ * 读出更新源信息。
+ * generic 源给出的是 url；GitHub 源给出的是 provider + owner + repo，没有 url 字段，
+ * 所以不能只按 url 判定——两者都要认，否则 GitHub 源会被当成"没配置"。
+ */
+async function resolveFeed(): Promise<{ url: string | null; github: boolean }> {
   const overrideUrl = process.env[UPDATE_URL_ENV]?.trim()
-  if (overrideUrl) return overrideUrl
+  if (overrideUrl) return { url: overrideUrl, github: false }
 
-  if (!app.isPackaged) return null
+  if (!app.isPackaged) return { url: null, github: false }
 
   try {
     const configPath = join(process.resourcesPath, 'app-update.yml')
     const content = await readFile(configPath, 'utf8')
+
+    // GitHub 源：electron-updater 自己读这份配置就能定位 Releases，不需要我们再拼地址
+    if (/^\s*provider:\s*['"]?github['"]?\s*$/m.test(content)) {
+      return { url: null, github: true }
+    }
+
     const match = content.match(/^\s*url:\s*(.+)$/m)
-    return match ? match[1].trim().replace(/^['"]|['"]$/g, '') : null
+    const url = match ? match[1].trim().replace(/^['"]|['"]$/g, '') : null
+    return { url, github: false }
   } catch {
-    return null
+    return { url: null, github: false }
   }
 }
 
@@ -77,24 +88,20 @@ export async function initUpdater(): Promise<void> {
   initialized = true
 
   try {
-    const feed = await resolveFeedUrl()
+    const feed = await resolveFeed()
 
-    if (!feed) {
-      push({ status: 'idle', reason: null })
-      return
-    }
-
-    if (isPlaceholderFeed(feed)) {
-      // 占位源：完全不碰网络，也不注册任何监听
+    // GitHub 源由 electron-updater 直接读 app-update.yml 定位，这里只放行，不拼地址
+    if (!feed.github && isPlaceholderFeed(feed.url)) {
+      // 没配或仍是占位源：完全不碰网络，也不注册任何监听
       push({ status: 'idle', reason: null })
       return
     }
 
     // 用环境变量指定时必须写一份临时配置指过去：
     // 打包前的应用本来就没有 app-update.yml 可读，而 setFeedURL 在这种情况下不生效。
-    if (process.env[UPDATE_URL_ENV]?.trim()) {
+    if (!feed.github && process.env[UPDATE_URL_ENV]?.trim()) {
       const configPath = join(app.getPath('userData'), 'update-feed.yml')
-      await writeFile(configPath, `provider: generic\nurl: ${feed}\n`, 'utf8')
+      await writeFile(configPath, `provider: generic\nurl: ${feed.url}\n`, 'utf8')
 
       autoUpdater.updateConfigPath = configPath
       autoUpdater.forceDevUpdateConfig = true

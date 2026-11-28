@@ -45,11 +45,12 @@ nsis:
   createDesktopShortcut: true
   shortcutName: mini-coding
 
-# 更新源。地址下同时放 NSIS 安装包与 electron-builder 生成的 latest.yml 即可，
-# 应用启动时会去这里查一次（只查，不自动下载）。
-# 下面这个地址是占位符：.invalid 是保留域名，不会真的请求出去——换成你自己的静态源，
-# 或者删掉这一段改用 GitHub Releases（届时把 provider 改成 github 并填 owner/repo）。
+# 更新源：GitHub Releases。
+# 打包时 electron-builder 会把 owner/repo 写进产物的 app-update.yml，
+# 客户端据此去 Releases 读 latest.yml，比对版本后才知道要不要提示。
+# 发布流程里 tag 与 package.json 的 version 必须一致，否则产物版本号会取错。
 # 开发与自建源调试可以用环境变量 MINI_CODING_UPDATE_URL 覆盖这里的地址。
 publish:
-  provider: generic
-  url: https://updates.invalid/mini-coding
+  provider: github
+  owner: c-eqian
+  repo: mini-coding

@@ -40,8 +40,8 @@ jobs:
       - name: 准备原生模块
         run: pnpm setup:native
 
-      # --publish never：这里只出产物，上传交给后面的步骤，
-      # 免得 electron-builder 直接往 electron-builder.yml 里的地址推。
+      # --publish never：这里只出产物，上传统一交给后面的步骤。
+      # electron-builder 仍会按 publish 配置把更新源信息写进 app-update.yml，客户端靠它检查更新。
       - name: 打包
         run: pnpm --filter @mini-coding/desktop dist -- --publish never
 
