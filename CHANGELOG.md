@@ -1,3 +1,9 @@
+## [1.2.2](https://github.com/c-eqian/mini-coding/compare/v1.2.1...v1.2.2) (2026-11-29)
+
+### Bug Fixes
+
+* **update:** 修复更新弹窗关闭与后台下载状态处理 ([750333a](https://github.com/c-eqian/mini-coding/commit/750333a794e19c74d898363ef7ec1c8e1696ab58))
+
 ## [1.2.1](https://github.com/c-eqian/mini-coding/compare/v1.2.0...v1.2.1) (2026-11-29)
 
 ### Features
