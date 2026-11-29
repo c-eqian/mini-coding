@@ -15,6 +15,12 @@ export function UpdateDialog() {
   const [dismissedAvailable, setDismissedAvailable] = useState(false)
   /** 待安装时点了「稍后」；本次运行不再弹 */
   const [dismissedReady, setDismissedReady] = useState(false)
+  /**
+   * 下载中点了「后台下载」或关闭。
+   * 下载状态自己会持续推百分比，不挡的话每推一次都把窗口顶回来，
+   * 用户点了等于没点。
+   */
+  const [dismissedDownloading, setDismissedDownloading] = useState(false)
 
   useEffect(() => {
     const off = window.api.update.onState(setState)
@@ -23,24 +29,41 @@ export function UpdateDialog() {
     return off
   }, [])
 
+  // 离开下载态就把「后台下载」的忽略标记清掉：
+  // 否则下次真的下载时窗口又不弹了，用户会以为没在装
+  useEffect(() => {
+    if (state.status !== 'downloading') setDismissedDownloading(false)
+    // 主动再查一次更新时（checking → available）应当重新询问，
+    // 不能因为上次点过「暂不」就一直不弹
+    if (state.status !== 'available') setDismissedAvailable(false)
+  }, [state.status])
+
   const isNewVersion = state.status === 'available'
   const isDownloading = state.status === 'downloading'
   const isReady = state.status === 'ready'
 
   const visible =
-    (isNewVersion && !dismissedAvailable) || isDownloading || (isReady && !dismissedReady)
+    (isNewVersion && !dismissedAvailable) ||
+    (isDownloading && !dismissedDownloading) ||
+    (isReady && !dismissedReady)
 
-  /** 「暂不」：先关窗，再让下载在后台跑完 */
+  /** 「暂不」：只关窗，不下载。用户没说现在要，就不能背着拉几十兆 */
   function deferDownload(): void {
-    if (state.status !== 'available') return
     setDismissedAvailable(true)
-    void window.api.update.download()
   }
 
-  /** 后台下载：关窗，下载继续，完成后再弹 */
+  /** 后台下载：关窗，下载继续，完成后会再弹 */
   function hideWhileDownloading(): void {
-    if (state.status !== 'downloading') return
-    setDismissedAvailable(true)
+    setDismissedDownloading(true)
+  }
+
+  /**
+   * 真的开始下载。
+   * 这里不设 dismissedAvailable：状态会自然切到 downloading，
+   * 提前关窗会让弹窗闪一下再出现，看起来像点错了。
+   */
+  function startDownload(): void {
+    void window.api.update.download()
   }
 
   function close(): void {
@@ -49,9 +72,8 @@ export function UpdateDialog() {
       return
     }
     if (isDownloading) hideWhileDownloading()
-    else deferDownload()
+    else setDismissedAvailable(true)
   }
-
   // Esc 与右上角关闭等价，处理方式随当前状态走（钩子必须在提前返回之前）
   useEffect(() => {
     if (!visible) return
@@ -59,12 +81,17 @@ export function UpdateDialog() {
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      close()
+
+      // 这里按状态重新分派，而不是依赖上面的 close：
+      // close 每次渲染都是新引用，放进依赖会让监听器反复卸载重装
+      if (isReady) setDismissedReady(true)
+      else if (isDownloading) setDismissedDownloading(true)
+      else setDismissedAvailable(true)
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  })
+  }, [visible, isReady, isDownloading])
 
   if (!visible) return null
 
@@ -135,10 +162,7 @@ export function UpdateDialog() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setDismissedAvailable(true)
-                  void window.api.update.download()
-                }}
+                onClick={startDownload}
                 className="rounded-md bg-primary px-2.5 py-1 text-body-sm text-primary-fg transition-opacity hover:opacity-90"
               >
                 下载并安装
