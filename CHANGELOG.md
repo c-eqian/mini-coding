@@ -1,3 +1,11 @@
+## [1.2.1](https://github.com/c-eqian/mini-coding/compare/v1.2.0...v1.2.1) (2026-11-29)
+
+### Features
+
+* **appearance:** 新增字体大小设置并统一语义化字号样式 ([cbaaf08](https://github.com/c-eqian/mini-coding/commit/cbaaf085842d4d1ab5d2f1261ae70af68715573f))
+* **chat:** 支持在输入框粘贴图片并预览待发送附件 ([b51f79d](https://github.com/c-eqian/mini-coding/commit/b51f79d0354d9a96ce00c5286adbfaf4eda18237))
+* **chat:** 支持在消息气泡内显示粘贴的附件图片 ([0af26c6](https://github.com/c-eqian/mini-coding/commit/0af26c6d2a9380933d4ac4cc962bb6e1d8f327c8))
+
 ## [1.2.0](https://github.com/c-eqian/mini-coding/compare/v1.1.0...v1.2.0) (2026-11-28)
 
 ### Bug Fixes

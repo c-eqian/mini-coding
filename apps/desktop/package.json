@@ -1,6 +1,6 @@
 {
   "name": "@mini-coding/desktop",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Agent 桌面应用。要求不高——它干活，我点头。",
   "author": "mini-coding",
