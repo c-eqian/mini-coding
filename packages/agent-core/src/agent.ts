@@ -165,6 +165,13 @@ export async function* runAgent(options: AgentRunOptions): AsyncIterable<AgentEv
 
       messages.push({ role: 'tool', content: result.output, toolCallId: call.id })
     }
+
+    // 工具输出可能把上下文顶到上限；到了就停在这里，让下一轮先压缩再继续
+    const stopReason = options.shouldStop?.(messages)
+    if (stopReason) {
+      yield { type: 'capped', message: stopReason }
+      return
+    }
   }
 
   // 步数用完不是失败：本轮已经产出的内容照常保留，只是不再继续调用工具

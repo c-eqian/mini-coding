@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   BUILTIN_TOOLS,
   createToolRegistry,
+  estimateMessagesTokens,
   estimateTokens,
   loadIgnoreMatcher,
   resolveToolPath,
@@ -170,12 +171,24 @@ async function executeRun(
 
   // 组装这一轮要发送的上下文：历史过长时先压缩，项目记忆与本轮技能一并注入。
   // 压缩只影响这次发送的内容，库里存的消息保持原样。
+  const toolTokens = estimateTokens(JSON.stringify(tools.specs))
   const context = await prepareRunContext({
     sessionId: session.id,
     skillIds: input.skillIds,
     signal: controller.signal,
-    toolTokens: estimateTokens(JSON.stringify(tools.specs))
+    toolTokens
   })
+
+  // 自动压缩过就告诉用户一声：连续多次压缩会降低准确度，得让他知道
+  if (context.compacted) {
+    emit({
+      runId,
+      sessionId: session.id,
+      type: 'compaction',
+      compressedCount: context.compressedCount
+    })
+  }
+
   const messages: ChatMessage[] = [
     {
       role: 'system',
@@ -293,7 +306,16 @@ async function executeRun(
     messages,
     signal: controller.signal,
     tools,
-    toolContext
+    toolContext,
+    // 一轮里工具输出可能把上下文顶到触发线；到了就停在这里，
+    // 让用户的下一条消息先触发压缩，避免请求超出窗口被拒
+    shouldStop: (running) => {
+      const used = estimateMessagesTokens(running) + toolTokens
+      if (used <= context.limitTokens) return null
+      return `上下文已接近上限（约 ${Math.round(used / 1000)}k / ${Math.round(
+        context.limitTokens / 1000
+      )}k tokens），已暂停继续调用工具；发送新消息后会先压缩再继续`
+    }
   })) {
     switch (event.type) {
       case 'text':

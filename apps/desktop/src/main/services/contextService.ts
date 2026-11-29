@@ -1,8 +1,10 @@
 import {
   buildCompactionMessages,
+  buildCompactionVerificationMessages,
   buildSystemPromptParts,
   estimateMessagesTokens,
   estimateTokens,
+  pruneToolOutputs,
   WEB_TOOL_NAMES,
   readReferencedFiles,
   splitForCompaction,
@@ -54,6 +56,10 @@ export interface PreparedContext {
   summary: string | null
   /** 本次是否刚做过压缩 */
   compacted: boolean
+  /** 本次压缩覆盖的消息条数；没有压缩时为 0 */
+  compressedCount: number
+  /** 实际生效的压缩触发线，运行中据此判断上下文是否逼近上限 */
+  limitTokens: number
 }
 
 export function getCompactionSettings(): CompactionSettings {
@@ -112,6 +118,27 @@ function messagesAfter(sessionId: string, throughMessageId: string | null): Mess
 
   const index = visible.findIndex((message) => message.id === throughMessageId)
   return index < 0 ? visible : visible.slice(index + 1)
+}
+
+/** 首轮任务定义注入时的长度上限，避免用户一上来贴了大段内容把锚点变成负担 */
+const TASK_ANCHOR_LIMIT = 2000
+
+/**
+ * 压缩之后，把会话最初的任务定义原文取出来作为目标锚点。
+ * 摘要难免会稀释「最初到底要做什么」，单独保留一份原文最稳。
+ * 若这条消息本身仍在保留区里（还没被压缩），就不用重复注入。
+ */
+function taskAnchor(sessionId: string, retained: Message[]): string | null {
+  const first = visibleMessages(sessionId).find((message) => message.role === 'user')
+  if (!first) return null
+  if (retained.some((message) => message.id === first.id)) return null
+
+  const text =
+    first.content.length > TASK_ANCHOR_LIMIT
+      ? `${first.content.slice(0, TASK_ANCHOR_LIMIT)}\n…（首轮任务定义过长已截断）`
+      : first.content
+
+  return text.trim() || null
 }
 
 /** 工具调用没有留下结果时的占位说明：中断或出错会让调用与结果脱节 */
@@ -258,7 +285,13 @@ async function assemble(
   const memory = await readMemoryEntries(project?.path ?? null)
   const compaction = activeCompaction(sessionId)
 
-  const history = messagesAfter(sessionId, compaction?.throughMessageId ?? null)
+  // 先裁掉过期的工具输出：工具结果最占地方，越早的越可能已经用不上。
+  // 只改发送出去的内容，消息表保持原样，需要时让模型重新调用工具即可。
+  const history = pruneToolOutputs(
+    messagesAfter(sessionId, compaction?.throughMessageId ?? null)
+  ).messages
+  // 压缩过就把最初的任务定义单独锚定进提示，避免多轮摘要后丢了总目标
+  const task = compaction ? taskAnchor(sessionId, history) : null
   // 引用文件从最后一条用户消息里现取：与输入框插入路径用的是同一套识别
   const referenced = await readReferencedFiles(lastUserRefs(history), project?.path ?? null)
 
@@ -267,6 +300,7 @@ async function assemble(
     projectPath: project?.path,
     skills: skills.length > 0 ? skills : undefined,
     memory,
+    task,
     summary: compaction?.summary ?? null,
     files: referenced.length > 0 ? referenced : undefined
   })
@@ -301,6 +335,7 @@ async function assemble(
   const breakdown: ContextBreakdown = {
     base: tokensOf('base'),
     project: tokensOf('project'),
+    task: tokensOf('task'),
     summary: tokensOf('summary'),
     memory: tokensOf('memory'),
     skills: tokensOf('skills'),
@@ -316,7 +351,9 @@ async function assemble(
     breakdown,
     estimatedTokens: Object.values(breakdown).reduce((sum, value) => sum + value, 0),
     summary: compaction?.summary ?? null,
-    compacted: false
+    compacted: false,
+    compressedCount: 0,
+    limitTokens: compactionLimit(session, getCompactionSettings())
   }
 }
 
@@ -361,14 +398,27 @@ async function compact(
     apiKey: modelConfig.apiKey
   })
 
-  const summary = await completeText(
-    provider,
-    model,
-    buildCompactionMessages(compaction?.summary ?? null, toChatMessages(older)),
-    signal
-  )
+  const olderMessages = toChatMessages(older)
+  const summaryMessages = buildCompactionMessages(compaction?.summary ?? null, olderMessages)
+  let summary = await completeText(provider, model, summaryMessages, signal)
 
   if (!summary) return { compacted: false, reason: '总结没有返回内容', compressedCount: 0 }
+
+  // 可选：再让模型复查一遍，补上遗漏的路径、命令或约束
+  if (settings.verifySummary) {
+    const verified = await completeText(
+      provider,
+      model,
+      buildCompactionVerificationMessages(summaryMessages, summary),
+      signal
+    )
+    if (verified?.trim()) summary = verified.trim()
+  }
+
+  // 摘要没比原文更短就说明这次不该覆盖现有摘要，避免越压越大
+  if (estimateTokens(summary) >= estimateMessagesTokens(olderMessages)) {
+    return { compacted: false, reason: '摘要没有比原文更短，已跳过', compressedCount: 0 }
+  }
 
   saveCompaction({
     sessionId,
@@ -405,7 +455,11 @@ export async function prepareRunContext(input: {
   const outcome = await compact(input.sessionId, settings, input.signal)
   if (!outcome.compacted) return baseline
 
-  return { ...(await assemble(input.sessionId, input.skillIds, input.toolTokens ?? 0)), compacted: true }
+  return {
+    ...(await assemble(input.sessionId, input.skillIds, input.toolTokens ?? 0)),
+    compacted: true,
+    compressedCount: outcome.compressedCount
+  }
 }
 
 /** 设置页与状态显示用的压缩概况；没有会话时只给出设置 */

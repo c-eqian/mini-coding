@@ -6,6 +6,8 @@ export const contextBreakdownSchema = z.object({
   base: z.number(),
   /** 项目信息块 */
   project: z.number(),
+  /** 会话最初的任务定义（压缩后锚定目标） */
+  task: z.number(),
   /** 更早对话的压缩摘要 */
   summary: z.number(),
   /** 项目记忆 */

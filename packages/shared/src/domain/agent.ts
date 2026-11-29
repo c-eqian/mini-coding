@@ -144,5 +144,7 @@ export type AgentStreamEvent = { runId: string; sessionId: string } & (
   | { type: 'aborted'; message?: z.infer<typeof messageSchema> }
   /** 这一轮跑到工具步数上限就停了，内容照常保留 */
   | { type: 'capped'; message: string }
+  /** 发送前自动压缩了历史，告诉用户压缩了多少条 */
+  | { type: 'compaction'; compressedCount: number }
   | { type: 'error'; message: string }
 )

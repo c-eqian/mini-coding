@@ -507,6 +507,14 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       useChatStore.setState({ notice: event.message })
       break
 
+    case 'compaction':
+      // 历史在发送前被自动压缩了，明说一句，免得用户疑惑上下文怎么变短了
+      useChatStore.setState({
+        notice: `上下文已自动压缩（压缩 ${event.compressedCount} 条），连续多次压缩可能降低准确度`
+      })
+      refreshContextUsage(event.sessionId)
+      break
+
     case 'error': {
       // 用户消息在主进程已经落库了，这里重新拉一次把本地占位换成真实记录，
       // 否则它一直带着假 id，回退时会因为找不到消息而报错

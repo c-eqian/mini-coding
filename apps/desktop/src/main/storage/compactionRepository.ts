@@ -98,6 +98,7 @@ export function defaultCompactionSettings(): CompactionSettings {
     thresholdRatio: 0.8,
     keepRecentTurns: 4,
     summaryModelConfigId: null,
-    summaryModel: null
+    summaryModel: null,
+    verifySummary: false
   }
 }

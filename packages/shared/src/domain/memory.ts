@@ -12,7 +12,9 @@ export const compactionSettingsSchema = z.object({
   keepRecentTurns: z.number().int().min(1).max(50),
   /** 总结用的模型连接；为空表示用当前会话的模型 */
   summaryModelConfigId: z.string().nullable(),
-  summaryModel: z.string().nullable()
+  summaryModel: z.string().nullable(),
+  /** 摘要生成后再自我校验一遍，是否漏了关键信息；多一次模型调用 */
+  verifySummary: z.boolean().default(false)
 })
 
 export type CompactionSettings = z.infer<typeof compactionSettingsSchema>

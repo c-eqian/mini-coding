@@ -16,6 +16,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const BREAKDOWN_ROWS: { key: keyof ContextBreakdown; label: string }[] = [
   { key: 'base', label: '系统提示' },
   { key: 'project', label: '项目信息' },
+  { key: 'task', label: '初始任务' },
   { key: 'summary', label: '摘要' },
   { key: 'memory', label: '记忆' },
   { key: 'skills', label: '技能' },

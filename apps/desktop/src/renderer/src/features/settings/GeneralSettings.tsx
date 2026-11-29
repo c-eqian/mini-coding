@@ -350,6 +350,35 @@ export function GeneralSettings() {
             </select>
           </label>
         </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+          <div className="min-w-0">
+            <p className="text-body-sm">总结后自我校验</p>
+            <p className="mt-0.5 text-meta leading-relaxed text-fg-muted">
+              生成摘要后再让模型复查一遍，补上遗漏的路径、命令或约束。更准，但会多一次模型调用。
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings?.verifySummary ?? false}
+            aria-label="总结后自我校验"
+            disabled={!settings || busy}
+            onClick={() => update({ verifySummary: !settings?.verifySummary })}
+            className={cn(
+              'relative h-4 w-8 shrink-0 rounded-full transition-colors disabled:opacity-40',
+              settings?.verifySummary ? 'bg-primary' : 'bg-surface-hover'
+            )}
+          >
+            <span
+              className={cn(
+                'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
+                settings?.verifySummary ? 'left-4' : 'left-0.5'
+              )}
+            />
+          </button>
+        </div>
       </section>
 
       <section className="space-y-2 rounded-card border border-border bg-surface p-3">

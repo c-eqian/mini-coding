@@ -19,6 +19,8 @@ export interface SystemPromptContext {
   projectPath?: string
   /** 本轮启用的技能，正文会拼进提示末尾 */
   skills?: SystemPromptSkill[]
+  /** 会话最初的任务定义，压缩后用来锚定整体目标 */
+  task?: string | null
   /** 更早对话的压缩摘要 */
   summary?: string | null
   /** 项目记忆里沉淀下来的条目 */
@@ -34,7 +36,14 @@ const BASE_PROMPT = [
 ].join('\n')
 
 /** 系统提示的分块标识，用于统计各部分占用 */
-export type SystemPromptPartId = 'base' | 'project' | 'summary' | 'memory' | 'skills' | 'files'
+export type SystemPromptPartId =
+  | 'base'
+  | 'project'
+  | 'task'
+  | 'summary'
+  | 'memory'
+  | 'skills'
+  | 'files'
 
 export interface SystemPromptPart {
   id: SystemPromptPartId
@@ -57,6 +66,15 @@ export function buildSystemPromptParts(context: SystemPromptContext = {}): Syste
       '回答中涉及文件路径时，使用相对该目录的路径。'
     ]
     parts.push({ id: 'project', text: `\n${lines.join('\n')}` })
+  }
+
+  if (context.task && context.task.trim()) {
+    const lines = [
+      '# 初始任务',
+      '以下是本次会话最开始的任务定义（原文），作为整体目标的锚点，后续工作不要偏离它：',
+      context.task.trim()
+    ]
+    parts.push({ id: 'task', text: `\n${lines.join('\n')}` })
   }
 
   if (context.summary && context.summary.trim()) {
