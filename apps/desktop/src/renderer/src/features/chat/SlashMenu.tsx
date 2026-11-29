@@ -21,7 +21,7 @@ export function SlashMenu({
 }: SlashMenuProps) {
   if (entries.length === 0) {
     return (
-      <div className="absolute bottom-full left-0 right-0 mb-2 rounded-card border border-border bg-overlay px-3 py-2 text-xs text-fg-muted shadow-lg">
+      <div className="absolute bottom-full left-0 right-0 mb-2 rounded-card border border-border bg-overlay px-3 py-2 text-body-sm text-fg-muted shadow-lg">
         没有匹配的命令或技能
       </div>
     )
@@ -42,7 +42,7 @@ export function SlashMenu({
           onMouseEnter={() => onHover(index)}
           onClick={() => onPick(entry)}
           className={cn(
-            'flex w-full items-baseline gap-2 px-3 py-2 text-left text-xs transition-colors',
+            'flex w-full items-baseline gap-2 px-3 py-2 text-left text-body-sm transition-colors',
             index === activeIndex ? 'bg-surface-hover text-fg' : 'text-fg-muted'
           )}
         >
@@ -53,19 +53,19 @@ export function SlashMenu({
           <span className="min-w-0 flex-1 truncate">{entry.description}</span>
 
           {entry.kind === 'skill' && (
-            <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-[10px] text-fg-muted">
+            <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-meta text-fg-muted">
               {selectedSkillIds.includes(entry.skill.id) ? '已选' : '技能'}
             </span>
           )}
 
           {entry.kind === 'plugin-command' && (
-            <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-[10px] text-fg-muted">
+            <span className="shrink-0 rounded bg-surface px-1 py-0.5 text-meta text-fg-muted">
               插件
             </span>
           )}
 
           {entry.kind === 'command' && entry.usage && (
-            <span className="shrink-0 font-mono text-[11px] text-fg-muted/70">{entry.usage}</span>
+            <span className="shrink-0 font-mono text-meta text-fg-muted/70">{entry.usage}</span>
           )}
         </button>
       ))}

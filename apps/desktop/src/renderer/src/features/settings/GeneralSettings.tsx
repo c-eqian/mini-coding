@@ -1,6 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Check, Loader2, Minimize2, Zap } from 'lucide-react'
-import { PERMISSION_MODES, type PermissionMode } from '@mini-coding/shared'
+import { PERMISSION_MODES, FONT_SIZES, type FontSize, type PermissionMode } from '@mini-coding/shared'
 import type {
   CompactionSettings,
   DataDirState,
@@ -12,6 +12,7 @@ import type {
 } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
+import { useAppearanceStore } from '@renderer/stores/appearance'
 import { useChatStore } from '@renderer/stores/chat'
 import { useCompactionStore } from '@renderer/stores/compaction'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
@@ -208,11 +209,15 @@ export function GeneralSettings() {
 
   return (
     <div className="space-y-4">
+      <FontSizeSection />
+
+      <ReasoningSection />
+
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm">历史上下文压缩</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            <p className="text-body">历史上下文压缩</p>
+            <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
               超过阈值时压缩较早对话，只影响发给模型的内容。
             </p>
           </div>
@@ -240,7 +245,7 @@ export function GeneralSettings() {
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">触发比例（窗口的 %）</span>
+            <span className="text-body-sm text-fg-muted">触发比例（窗口的 %）</span>
             <input
               type="number"
               aria-label="触发比例"
@@ -259,12 +264,12 @@ export function GeneralSettings() {
                   setRatio(String(Math.round(settings.thresholdRatio * 100)))
                 }
               }}
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary"
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary"
             />
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">触发阈值（窗口未知时）</span>
+            <span className="text-body-sm text-fg-muted">触发阈值（窗口未知时）</span>
             <input
               type="number"
               aria-label="触发阈值"
@@ -281,12 +286,12 @@ export function GeneralSettings() {
                   setThreshold(String(settings.threshold))
                 }
               }}
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary"
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary"
             />
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">保留最近轮数</span>
+            <span className="text-body-sm text-fg-muted">保留最近轮数</span>
             <input
               type="number"
               aria-label="保留最近轮数"
@@ -303,12 +308,12 @@ export function GeneralSettings() {
                   setTurns(String(settings.keepRecentTurns))
                 }
               }}
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary"
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary"
             />
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">总结用的连接</span>
+            <span className="text-body-sm text-fg-muted">总结用的连接</span>
             <select
               aria-label="总结用的连接"
               value={settings?.summaryModelConfigId ?? ''}
@@ -316,7 +321,7 @@ export function GeneralSettings() {
               onChange={(event) =>
                 update({ summaryModelConfigId: event.target.value || null, summaryModel: null })
               }
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary"
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary"
             >
               <option value="">跟随当前会话</option>
               {configs.map((config) => (
@@ -328,13 +333,13 @@ export function GeneralSettings() {
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs text-fg-muted">总结用的模型</span>
+            <span className="text-body-sm text-fg-muted">总结用的模型</span>
             <select
               aria-label="总结用的模型"
               value={settings?.summaryModel ?? ''}
               disabled={!settings || busy || !summaryConfig}
               onChange={(event) => update({ summaryModel: event.target.value || null })}
-              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary disabled:opacity-50"
+              className="w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary disabled:opacity-50"
             >
               <option value="">连接的默认模型</option>
               {(summaryConfig?.models ?? []).map((model) => (
@@ -350,9 +355,9 @@ export function GeneralSettings() {
       <section className="space-y-2 rounded-card border border-border bg-surface p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm">当前会话</p>
+            <p className="text-body">当前会话</p>
             <p
-              className="mt-0.5 text-xs text-fg-muted"
+              className="mt-0.5 text-body-sm text-fg-muted"
               title={
                 state
                   ? `精确值：上下文 ${exactTokens(state.estimatedTokens)} / 触发线 ${exactTokens(
@@ -376,7 +381,7 @@ export function GeneralSettings() {
             disabled={!sessionId || busy}
             onClick={() => void run()}
             className={cn(
-              'flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-opacity',
+              'flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-body-sm transition-opacity',
               sessionId && !busy
                 ? 'bg-primary text-primary-fg hover:opacity-90'
                 : 'cursor-not-allowed bg-surface-hover text-fg-muted'
@@ -389,18 +394,18 @@ export function GeneralSettings() {
 
         {state?.summary && (
           <div className="space-y-1">
-            <p className="text-[11px] text-fg-muted">
+            <p className="text-meta text-fg-muted">
               摘要覆盖了 {state.compressedCount} 条消息
               {state.updatedAt ? ` · 更新于 ${new Date(state.updatedAt).toLocaleString()}` : ''}
             </p>
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-meta leading-relaxed text-fg-muted">
               {state.summary}
             </pre>
           </div>
         )}
 
         {notice && (
-          <p className={cn('text-[11px]', notice.kind === 'error' ? 'text-red-400' : 'text-fg-muted')}>
+          <p className={cn('text-meta', notice.kind === 'error' ? 'text-red-400' : 'text-fg-muted')}>
             {notice.text}
           </p>
         )}
@@ -409,8 +414,8 @@ export function GeneralSettings() {
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm">快捷弹窗</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            <p className="text-body">快捷弹窗</p>
+            <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
               快捷键唤出迷你输入框，内容发给当前会话。
             </p>
           </div>
@@ -438,7 +443,7 @@ export function GeneralSettings() {
 
         <div className="flex items-end gap-2">
           <label className="flex-1 space-y-1">
-            <span className="text-xs text-fg-muted">快捷键</span>
+            <span className="text-body-sm text-fg-muted">快捷键</span>
             <button
               type="button"
               aria-label="快捷键"
@@ -471,7 +476,7 @@ export function GeneralSettings() {
                 void updateQuick({ accelerator: next })
               }}
               className={cn(
-                'w-full rounded-md border px-2 py-1.5 text-left font-mono text-xs outline-none transition-colors disabled:opacity-40',
+                'w-full rounded-md border px-2 py-1.5 text-left font-mono text-body-sm outline-none transition-colors disabled:opacity-40',
                 recording
                   ? 'border-primary bg-overlay text-fg'
                   : 'border-border bg-overlay text-fg hover:border-primary/60'
@@ -486,17 +491,17 @@ export function GeneralSettings() {
             aria-label="试一下快捷弹窗"
             disabled={!quick}
             onClick={() => void window.api.quick.show()}
-            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
           >
             <Zap size={12} />
             试一下
           </button>
         </div>
 
-        {acceleratorError && <p className="text-[11px] text-amber-400">{acceleratorError}</p>}
+        {acceleratorError && <p className="text-meta text-amber-400">{acceleratorError}</p>}
 
         {quick && (
-          <p className={cn('text-[11px]', quick.error ? 'text-amber-400' : 'text-fg-muted')}>
+          <p className={cn('text-meta', quick.error ? 'text-amber-400' : 'text-fg-muted')}>
             {!quick.enabled
               ? '已关闭，不会占用任何按键'
               : quick.registered
@@ -507,7 +512,7 @@ export function GeneralSettings() {
       </section>
 
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
-        <p className="text-sm">新会话默认权限模式</p>
+        <p className="text-body">新会话默认权限模式</p>
 
         <div className="space-y-1">
           {PERMISSION_MODES.map((item) => {
@@ -530,10 +535,10 @@ export function GeneralSettings() {
                   className={cn('mt-1 shrink-0', active ? 'opacity-100 text-primary' : 'opacity-0')}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block text-xs', active ? 'text-fg' : 'text-fg-muted')}>
+                  <span className={cn('block text-body-sm', active ? 'text-fg' : 'text-fg-muted')}>
                     {item.label}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-fg-muted/80">
+                  <span className="mt-0.5 block text-meta leading-snug text-fg-muted/80">
                     {item.description}
                   </span>
                 </span>
@@ -546,8 +551,8 @@ export function GeneralSettings() {
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm">编辑前预览</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            <p className="text-body">编辑前预览</p>
+            <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
               写文件前先看 diff，可以只接受其中几处。
             </p>
           </div>
@@ -576,8 +581,8 @@ export function GeneralSettings() {
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm">联网工具</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+            <p className="text-body">联网工具</p>
+            <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
               打开后模型可以检索网页与打开链接。检索走你自己配置的服务，抓到的正文会算进上下文。
             </p>
           </div>
@@ -603,7 +608,7 @@ export function GeneralSettings() {
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs text-fg-muted" htmlFor="web-search-url">
+          <label className="text-body-sm text-fg-muted" htmlFor="web-search-url">
             检索服务地址（用 {'{query}'} 占位查询词；留空则只保留打开链接）
           </label>
           <input
@@ -613,20 +618,20 @@ export function GeneralSettings() {
             onChange={(event) => setWebUrlDraft(event.target.value)}
             onBlur={() => void updateWeb({ searchUrl: webUrlDraft.trim() })}
             placeholder="https://searx.example.com/search?format=json&q={query}"
-            className="w-full rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+            className="w-full rounded-md border border-border bg-overlay px-2 py-1 text-body-sm text-fg outline-none focus:border-primary"
           />
         </div>
       </section>
 
       <section className="space-y-3 rounded-card border border-border bg-surface p-3">
         <div className="min-w-0">
-          <p className="text-sm">MCP 服务器</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">MCP 服务器</p>
+          <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
             接进来的工具和内置工具走同一套权限确认。注意：MCP server 是本机代码，以应用自身的权限运行，这里不做沙箱。
           </p>
         </div>
 
-        {mcpServers.length === 0 && <p className="text-xs text-fg-muted">还没有配置服务器。</p>}
+        {mcpServers.length === 0 && <p className="text-body-sm text-fg-muted">还没有配置服务器。</p>}
 
         <div className="space-y-2">
           {mcpServers.map((server) => {
@@ -635,7 +640,7 @@ export function GeneralSettings() {
             return (
               <div key={server.id} className="space-y-1 rounded-md border border-border bg-overlay p-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs text-fg">{server.name}</span>
+                  <span className="truncate text-body-sm text-fg">{server.name}</span>
 
                   <div className="flex shrink-0 items-center gap-2">
                     <button
@@ -643,7 +648,7 @@ export function GeneralSettings() {
                       aria-label={`${server.readOnly ? '取消只读' : '设为只读'} ${server.name}`}
                       onClick={() => updateMcpServer(server.id, { readOnly: !server.readOnly })}
                       className={cn(
-                        'rounded-md border border-border px-2 py-0.5 text-[11px]',
+                        'rounded-md border border-border px-2 py-0.5 text-meta',
                         server.readOnly ? 'text-emerald-400' : 'text-fg-muted'
                       )}
                     >
@@ -655,7 +660,7 @@ export function GeneralSettings() {
                       aria-label={`${server.enabled ? '停用' : '启用'} ${server.name}`}
                       onClick={() => updateMcpServer(server.id, { enabled: !server.enabled })}
                       className={cn(
-                        'rounded-md border border-border px-2 py-0.5 text-[11px]',
+                        'rounded-md border border-border px-2 py-0.5 text-meta',
                         server.enabled ? 'text-fg' : 'text-fg-muted'
                       )}
                     >
@@ -666,17 +671,17 @@ export function GeneralSettings() {
                       type="button"
                       aria-label={`删除 ${server.name}`}
                       onClick={() => void saveMcpServers(mcpServers.filter((item) => item.id !== server.id))}
-                      className="rounded-md border border-border px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg"
+                      className="rounded-md border border-border px-2 py-0.5 text-meta text-fg-muted hover:text-fg"
                     >
                       删除
                     </button>
                   </div>
                 </div>
 
-                <p className="truncate text-[11px] text-fg-muted">
+                <p className="truncate text-meta text-fg-muted">
                   {server.command} {server.args.join(' ')}
                 </p>
-                <p className={cn('text-[11px]', status?.error ? 'text-amber-400' : 'text-fg-muted')}>
+                <p className={cn('text-meta', status?.error ? 'text-amber-400' : 'text-fg-muted')}>
                   {!server.enabled
                     ? '未启用'
                     : status?.error
@@ -696,27 +701,27 @@ export function GeneralSettings() {
             value={mcpDraft.name}
             onChange={(event) => setMcpDraft({ ...mcpDraft, name: event.target.value })}
             placeholder="名称"
-            className="w-24 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+            className="w-24 rounded-md border border-border bg-overlay px-2 py-1 text-body-sm text-fg outline-none focus:border-primary"
           />
           <input
             aria-label="MCP 命令"
             value={mcpDraft.command}
             onChange={(event) => setMcpDraft({ ...mcpDraft, command: event.target.value })}
             placeholder="命令，例如 npx"
-            className="w-28 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+            className="w-28 rounded-md border border-border bg-overlay px-2 py-1 text-body-sm text-fg outline-none focus:border-primary"
           />
           <input
             aria-label="MCP 参数"
             value={mcpDraft.args}
             onChange={(event) => setMcpDraft({ ...mcpDraft, args: event.target.value })}
             placeholder="参数，空格分隔"
-            className="min-w-32 flex-1 rounded-md border border-border bg-overlay px-2 py-1 text-xs text-fg outline-none focus:border-primary"
+            className="min-w-32 flex-1 rounded-md border border-border bg-overlay px-2 py-1 text-body-sm text-fg outline-none focus:border-primary"
           />
           <button
             type="button"
             aria-label="添加 MCP 服务器"
             onClick={addMcpServer}
-            className="rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-fg"
+            className="rounded-md border border-border px-2 py-1 text-body-sm text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             添加
           </button>
@@ -725,17 +730,17 @@ export function GeneralSettings() {
 
       <section className="space-y-2 rounded-card border border-border bg-surface p-3">
         <div className="min-w-0">
-          <p className="text-sm">数据保存位置</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">数据保存位置</p>
+          <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
             会话、技能、插件、检查点与附件都放这里。<span className="text-amber-400">改完要重启才生效。</span>
           </p>
         </div>
 
-        <p className="truncate font-mono text-[11px] text-fg-muted" title={dataDir?.current}>
+        <p className="truncate font-mono text-meta text-fg-muted" title={dataDir?.current}>
           {dataDir?.current ?? '正在读取…'}
         </p>
 
-        <label className="flex items-center gap-2 text-[11px] text-fg-muted">
+        <label className="flex items-center gap-2 text-meta text-fg-muted">
           <input
             type="checkbox"
             aria-label="换目录时复制现有数据"
@@ -750,7 +755,7 @@ export function GeneralSettings() {
             type="button"
             aria-label="更改数据目录"
             onClick={() => void pickDataDir()}
-            className="rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="rounded-md border border-border px-2 py-1 text-meta text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             更改目录…
           </button>
@@ -760,7 +765,7 @@ export function GeneralSettings() {
               type="button"
               aria-label="恢复默认数据目录"
               onClick={() => void resetDataDir()}
-              className="rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              className="rounded-md border border-border px-2 py-1 text-meta text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
             >
               恢复默认
             </button>
@@ -768,11 +773,95 @@ export function GeneralSettings() {
         </div>
 
         {dataDir?.pending && (
-          <p className="text-[11px] text-amber-400">重启后改用 {dataDir.pending}</p>
+          <p className="text-meta text-amber-400">重启后改用 {dataDir.pending}</p>
         )}
 
-        {dataDir?.lastError && <p className="text-[11px] text-amber-400">{dataDir.lastError}</p>}
+        {dataDir?.lastError && <p className="text-meta text-amber-400">{dataDir.lastError}</p>}
       </section>
     </div>
+  )
+}
+
+/** 字号档位的中文名；顺序即展示顺序 */
+const FONT_SIZE_LABELS: Record<FontSize, string> = {
+  default: '默认',
+  medium: '中',
+  large: '大'
+}
+
+/** 界面字号：只放大文字，间距与控件尺寸保持不变 */
+function FontSizeSection() {
+  const fontSize = useAppearanceStore((state) => state.fontSize)
+  const setFontSize = useAppearanceStore((state) => state.setFontSize)
+
+  return (
+    <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+      <div className="min-w-0">
+        <p className="text-body">字体大小</p>
+        <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
+          只放大文字，间距与布局保持不变。
+        </p>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {FONT_SIZES.map((size) => {
+          const active = size === fontSize
+          return (
+            <button
+              key={size}
+              type="button"
+              aria-pressed={active}
+              onClick={() => void setFontSize(size)}
+              className={cn(
+                'rounded-md border px-3 py-1 text-body-sm transition-colors',
+                active
+                  ? 'border-primary/40 bg-primary/10 text-fg'
+                  : 'border-border text-fg-muted hover:bg-surface-hover hover:text-fg'
+              )}
+            >
+              {FONT_SIZE_LABELS[size]}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/** 对话里是否显示模型的思考过程 */
+function ReasoningSection() {
+  const showReasoning = useAppearanceStore((state) => state.showReasoning)
+  const setShowReasoning = useAppearanceStore((state) => state.setShowReasoning)
+
+  return (
+    <section className="space-y-3 rounded-card border border-border bg-surface p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-body">显示思考过程</p>
+          <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
+            展开对话里的模型推理。默认收起。
+          </p>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showReasoning}
+          aria-label="显示思考过程"
+          onClick={() => void setShowReasoning(!showReasoning)}
+          className={cn(
+            'relative h-4 w-8 shrink-0 rounded-full transition-colors',
+            showReasoning ? 'bg-primary' : 'bg-surface-hover'
+          )}
+        >
+          <span
+            className={cn(
+              'absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all',
+              showReasoning ? 'left-4' : 'left-0.5'
+            )}
+          />
+        </button>
+      </div>
+    </section>
   )
 }

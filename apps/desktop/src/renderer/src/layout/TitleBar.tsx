@@ -24,7 +24,7 @@ export function TitleBar() {
 
       <div className="flex items-center gap-2">
         <img src={appIcon} alt="" aria-hidden="true" className="h-6 w-6 shrink-0" />
-        <span className="text-sm font-medium">mini-coding</span>
+        <span className="text-body font-medium">mini-coding</span>
       </div>
 
       <div className="app-no-drag flex h-full items-stretch">

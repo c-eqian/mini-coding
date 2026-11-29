@@ -85,12 +85,12 @@ export function ChangesPanel() {
         <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <GitBranch size={13} className="shrink-0 text-fg-muted" />
-            <span className="truncate text-xs font-medium">{state?.branch ?? '改动'}</span>
+            <span className="truncate text-body-sm font-medium">{state?.branch ?? '改动'}</span>
             {state?.upstream && (
-              <span className="shrink-0 truncate text-[11px] text-fg-muted">{state.upstream}</span>
+              <span className="shrink-0 truncate text-meta text-fg-muted">{state.upstream}</span>
             )}
             {state && (state.ahead > 0 || state.behind > 0) && (
-              <span className="shrink-0 text-[11px] text-fg-muted">
+              <span className="shrink-0 text-meta text-fg-muted">
                 ↑{state.ahead} ↓{state.behind}
               </span>
             )}
@@ -139,7 +139,7 @@ export function ChangesPanel() {
             description="先从左侧选择项目。"
           />
         ) : !state && loading ? (
-          <div className="flex flex-1 items-center justify-center gap-2 text-xs text-fg-muted">
+          <div className="flex flex-1 items-center justify-center gap-2 text-body-sm text-fg-muted">
             <Loader2 size={14} className="animate-spin" />
             正在读取…
           </div>
@@ -164,11 +164,11 @@ export function ChangesPanel() {
                 }}
                 rows={2}
                 placeholder="提交信息（Ctrl + Enter 提交）"
-                className="w-full resize-none rounded-md border border-border bg-overlay px-2 py-1.5 text-xs text-fg outline-none transition-colors focus:border-primary"
+                className="w-full resize-none rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm text-fg outline-none transition-colors focus:border-primary"
               />
 
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-[11px] text-fg-muted">
+                <span className="text-meta text-fg-muted">
                   已暂存 {staged.length} 个文件
                   {unstaged.length > 0 && ` · 未暂存 ${unstaged.length} 个`}
                 </span>
@@ -177,7 +177,7 @@ export function ChangesPanel() {
                   disabled={!canCommit}
                   onClick={() => void handleCommit()}
                   className={cn(
-                    'rounded-md px-2.5 py-1 text-xs transition-opacity',
+                    'rounded-md px-2.5 py-1 text-body-sm transition-opacity',
                     canCommit
                       ? 'bg-primary text-primary-fg hover:opacity-90'
                       : 'cursor-not-allowed bg-surface-hover text-fg-muted'
@@ -191,7 +191,7 @@ export function ChangesPanel() {
             {notice && (
               <div
                 className={cn(
-                  'flex shrink-0 items-start gap-2 border-b border-border px-3 py-2 text-[11px] leading-relaxed',
+                  'flex shrink-0 items-start gap-2 border-b border-border px-3 py-2 text-meta leading-relaxed',
                   notice.kind === 'error' ? 'text-red-400' : 'text-fg-muted'
                 )}
               >
@@ -209,7 +209,7 @@ export function ChangesPanel() {
 
             <div className="min-h-0 flex-1 overflow-auto border-b border-border">
               {staged.length === 0 && unstaged.length === 0 ? (
-                <p className="px-3 py-4 text-xs text-fg-muted">工作区是干净的，没有需要提交的改动。</p>
+                <p className="px-3 py-4 text-body-sm text-fg-muted">工作区是干净的，没有需要提交的改动。</p>
               ) : (
                 <>
                   {staged.length > 0 && (
@@ -224,7 +224,7 @@ export function ChangesPanel() {
               {selection ? (
                 <>
                   <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-                    <span className="truncate text-[11px] text-fg-muted" title={selection.path}>
+                    <span className="truncate text-meta text-fg-muted" title={selection.path}>
                       {selection.path}
                       <span className="ml-1 text-fg-muted/60">
                         {selection.staged ? '已暂存' : '工作区'}
@@ -241,18 +241,18 @@ export function ChangesPanel() {
                   </div>
 
                   {diffLoading ? (
-                    <div className="flex flex-1 items-center justify-center gap-2 text-xs text-fg-muted">
+                    <div className="flex flex-1 items-center justify-center gap-2 text-body-sm text-fg-muted">
                       <Loader2 size={14} className="animate-spin" />
                       正在读取差异…
                     </div>
                   ) : diff ? (
                     <DiffView diff={diff} />
                   ) : (
-                    <p className="px-3 py-4 text-xs text-fg-muted">没有可展示的差异。</p>
+                    <p className="px-3 py-4 text-body-sm text-fg-muted">没有可展示的差异。</p>
                   )}
                 </>
               ) : (
-                <p className="px-3 py-4 text-[11px] text-fg-muted">点上面的文件查看差异。</p>
+                <p className="px-3 py-4 text-meta text-fg-muted">点上面的文件查看差异。</p>
               )}
             </div>
           </>
@@ -281,7 +281,7 @@ function FileSection({ title, files, staged }: FileSectionProps) {
 
   return (
     <section>
-      <p className="sticky top-0 z-10 bg-surface-raised px-3 py-1 text-[11px] text-fg-muted">
+      <p className="sticky top-0 z-10 bg-surface-raised px-3 py-1 text-meta text-fg-muted">
         {title} · {files.length}
       </p>
 
@@ -293,7 +293,7 @@ function FileSection({ title, files, staged }: FileSectionProps) {
           <div
             key={`${title}:${file.path}`}
             className={cn(
-              'flex items-center gap-2 px-3 py-1 text-xs',
+              'flex items-center gap-2 px-3 py-1 text-body-sm',
               active ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:bg-surface-hover/60'
             )}
           >

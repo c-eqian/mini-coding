@@ -24,7 +24,7 @@ export function PlanCard({ content, onStart }: PlanCardProps) {
         aria-expanded={open}
         aria-label={open ? '收起方案' : '展开方案'}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
       >
         <ChevronRight size={12} className={cn('shrink-0 transition-transform', open && 'rotate-90')} />
         <FileText size={12} className="shrink-0" />
@@ -33,7 +33,7 @@ export function PlanCard({ content, onStart }: PlanCardProps) {
       </button>
 
       {open && (
-        <div className="border-t border-border px-3 py-2 text-[11px] leading-snug">
+        <div className="border-t border-border px-3 py-2 text-meta leading-snug">
           <Markdown content={content} compact />
         </div>
       )}
@@ -43,7 +43,7 @@ export function PlanCard({ content, onStart }: PlanCardProps) {
           <button
             type="button"
             onClick={onStart}
-            className="rounded-md bg-primary px-2.5 py-1 text-[11px] text-primary-fg transition-opacity hover:opacity-90"
+            className="rounded-md bg-primary px-2.5 py-1 text-meta text-primary-fg transition-opacity hover:opacity-90"
           >
             开始实施
           </button>

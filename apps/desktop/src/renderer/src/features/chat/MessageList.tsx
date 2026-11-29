@@ -214,7 +214,7 @@ export function MessageList({
         {choice && <ChoicePrompt request={choice} onRespond={onRespondChoice} />}
 
         {hiddenCount > 0 && (
-          <div className="flex items-center justify-center gap-2 rounded-card border border-dashed border-border px-3 py-2 text-[11px] text-fg-muted">
+          <div className="flex items-center justify-center gap-2 rounded-card border border-dashed border-border px-3 py-2 text-meta text-fg-muted">
             <span>从这里之后的 {hiddenCount} 条消息已回退</span>
             <button
               type="button"

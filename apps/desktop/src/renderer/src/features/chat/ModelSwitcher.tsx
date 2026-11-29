@@ -48,7 +48,7 @@ export function ModelSwitcher() {
 
   if (configs.length === 0) {
     return (
-      <span className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-fg-muted">
+      <span className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-body-sm text-fg-muted">
         <Cpu size={12} />
         未配置模型
       </span>
@@ -62,7 +62,7 @@ export function ModelSwitcher() {
         onClick={() => setOpen((value) => !value)}
         aria-label="切换模型"
         aria-expanded={open}
-        className="flex max-w-[220px] items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="flex max-w-[220px] items-center gap-1.5 rounded-md border border-border px-2 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
       >
         <Cpu size={12} className="shrink-0" />
         <span className="truncate font-mono text-fg">{model ?? '未选择'}</span>
@@ -77,7 +77,7 @@ export function ModelSwitcher() {
         >
           {configs.map((config) => (
             <div key={config.id}>
-              <p className="px-3 py-1.5 text-[11px] uppercase tracking-wide text-fg-muted">
+              <p className="px-3 py-1.5 text-meta uppercase tracking-wide text-fg-muted">
                 {config.label}
               </p>
 
@@ -94,7 +94,7 @@ export function ModelSwitcher() {
                       setOpen(false)
                     }}
                     className={cn(
-                      'flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors',
+                      'flex w-full items-center gap-2 px-3 py-1.5 text-left text-body-sm transition-colors',
                       active
                         ? 'bg-primary/15 text-fg'
                         : 'text-fg-muted hover:bg-surface-hover hover:text-fg'

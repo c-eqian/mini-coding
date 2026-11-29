@@ -235,7 +235,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
 
       <div className="mt-3">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-xs text-fg-muted">
+          <span className="text-body-sm text-fg-muted">
             模型清单（{models.length}）· 点击设为默认
           </span>
           <button
@@ -243,7 +243,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
             onClick={() => void handleFetchModels()}
             disabled={listState.status === 'loading' || baseUrl.trim().length === 0}
             title="按当前接口地址拉取可用模型"
-            className="flex items-center gap-1 text-[11px] text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
+            className="flex items-center gap-1 text-meta text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
           >
             {listState.status === 'loading' ? (
               <Loader2 size={11} className="animate-spin" />
@@ -255,7 +255,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
         </div>
 
         {models.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-[11px] text-fg-muted">
+          <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-meta text-fg-muted">
             还没有模型，可以「自动获取」或手动添加
           </p>
         ) : (
@@ -264,7 +264,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
               <span
                 key={name}
                 className={cn(
-                  'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px]',
+                  'flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-meta',
                   name === defaultModel
                     ? 'border-primary bg-primary/10 text-fg'
                     : 'border-border text-fg-muted'
@@ -305,7 +305,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
             type="button"
             onClick={() => addModel(draftModel)}
             disabled={draftModel.trim().length === 0}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
           >
             <Plus size={12} />
             添加
@@ -313,7 +313,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
         </div>
 
         {listState.status === 'done' && !listState.result.ok && (
-          <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-500/10 px-2 py-1.5 text-xs text-red-400">
+          <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-500/10 px-2 py-1.5 text-body-sm text-red-400">
             <X size={13} className="mt-0.5 shrink-0" />
             <span className="break-all">{listState.result.message ?? '获取模型列表失败'}</span>
           </p>
@@ -321,14 +321,14 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
       </div>
 
       {testState.status === 'done' && <TestResultLine result={testState.result} />}
-      {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-body-sm text-red-400">{error}</p>}
 
       <div className="mt-4 flex items-center justify-between">
         <button
           type="button"
           onClick={() => void handleTest()}
           disabled={testState.status === 'testing' || models.length === 0}
-          className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-50"
         >
           {testState.status === 'testing' ? (
             <Loader2 size={13} className="animate-spin" />
@@ -342,7 +342,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
           <button
             type="button"
             onClick={onDone}
-            className="rounded-md px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="rounded-md px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             取消
           </button>
@@ -350,7 +350,7 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
             type="button"
             onClick={() => void handleSubmit()}
             disabled={!canSubmit || submitting}
-            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-fg transition-opacity disabled:opacity-50"
+            className="rounded-md bg-primary px-3 py-1.5 text-body-sm font-medium text-primary-fg transition-opacity disabled:opacity-50"
           >
             {submitting ? '保存中…' : '保存'}
           </button>
@@ -361,12 +361,12 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
 }
 
 const inputClass =
-  'w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary'
+  'w-full rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs text-fg-muted">{label}</span>
+      <span className="mb-1 block text-body-sm text-fg-muted">{label}</span>
       {children}
     </label>
   )
@@ -377,7 +377,7 @@ function TestResultLine({ result }: { result: TestResult }) {
   return (
     <div
       className={cn(
-        'mt-3 flex items-start gap-1.5 rounded-md px-2 py-1.5 text-xs',
+        'mt-3 flex items-start gap-1.5 rounded-md px-2 py-1.5 text-body-sm',
         result.ok ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'
       )}
     >

@@ -35,7 +35,7 @@ export function TurnSummary({ changes }: TurnSummaryProps) {
         aria-expanded={open}
         aria-label={open ? '收起本轮改动' : '展开本轮改动'}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
       >
         <ChevronRight
           size={12}
@@ -84,7 +84,7 @@ export function TurnSummary({ changes }: TurnSummaryProps) {
                   key={index}
                   title={command.command}
                   className={cn(
-                    'truncate font-mono text-[11px]',
+                    'truncate font-mono text-meta',
                     command.failed ? 'text-red-400' : 'text-fg-muted/70'
                   )}
                 >
@@ -114,7 +114,7 @@ function FileRow({ file, onOpen }: { file: ChangedFile; onOpen?: () => void }) {
     </>
   )
 
-  const className = 'flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[11px]'
+  const className = 'flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-meta'
 
   if (!onOpen) {
     return (

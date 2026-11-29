@@ -119,9 +119,9 @@ export function PreviewPanel() {
 
         <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium">{preview?.name ?? '预览'}</p>
+            <p className="truncate text-body-sm font-medium">{preview?.name ?? '预览'}</p>
             {preview && (
-              <p className="truncate text-[11px] text-fg-muted" title={preview.path}>
+              <p className="truncate text-meta text-fg-muted" title={preview.path}>
                 {preview.path}
               </p>
             )}
@@ -140,7 +140,7 @@ export function PreviewPanel() {
 
         <div className="min-h-0 flex-1 overflow-auto">
           {state.status === 'loading' && (
-            <div className="flex h-full items-center justify-center gap-2 text-xs text-fg-muted">
+            <div className="flex h-full items-center justify-center gap-2 text-body-sm text-fg-muted">
               <Loader2 size={14} className="animate-spin" />
               正在读取…
             </div>
@@ -149,8 +149,8 @@ export function PreviewPanel() {
           {state.status === 'failed' && (
             <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
               <FileQuestion size={18} className="text-fg-muted" />
-              <p className="text-sm">无法预览</p>
-              <p className="text-xs text-fg-muted">{state.reason}</p>
+              <p className="text-body">无法预览</p>
+              <p className="text-body-sm text-fg-muted">{state.reason}</p>
             </div>
           )}
 
@@ -170,8 +170,8 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
         ) : (
           <FileQuestion size={18} className="text-fg-muted" />
         )}
-        <p className="text-sm">无法预览</p>
-        <p className="text-xs text-fg-muted">{preview.error}</p>
+        <p className="text-body">无法预览</p>
+        <p className="text-body-sm text-fg-muted">{preview.error}</p>
       </div>
     )
   }
@@ -210,7 +210,7 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
 
   return (
     <div className="p-3">
-      <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-fg-muted">
+      <pre className="whitespace-pre-wrap break-words font-mono text-meta leading-relaxed text-fg-muted">
         {preview.content}
       </pre>
       {preview.truncated && <TruncatedNote />}
@@ -221,7 +221,7 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
 /** 大文件只展示开头部分时的提示 */
 function TruncatedNote() {
   return (
-    <p className="mt-3 flex items-center gap-1.5 text-[11px] text-amber-400">
+    <p className="mt-3 flex items-center gap-1.5 text-meta text-amber-400">
       <AlertCircle size={12} />
       文件较大，仅展示开头部分
     </p>

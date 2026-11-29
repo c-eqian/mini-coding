@@ -71,9 +71,9 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
       <div className="flex items-start gap-2">
         <Compass size={14} className="mt-0.5 shrink-0 text-violet-300" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-fg">{request.question}</p>
+          <p className="text-body-sm text-fg">{request.question}</p>
           {request.research && (
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-fg-muted">
+            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-meta leading-snug text-fg-muted">
               {request.research}
             </p>
           )}
@@ -106,7 +106,7 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
             >
               <span
                 className={cn(
-                  'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border text-[10px]',
+                  'mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border text-meta',
                   selected
                     ? 'border-primary bg-primary text-primary-fg'
                     : 'border-border text-fg-muted'
@@ -116,19 +116,19 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
               </span>
 
               <span className="min-w-0 flex-1">
-                <span className="block text-xs text-fg">
+                <span className="block text-body-sm text-fg">
                   {option.title}
                   {recommended && (
-                    <span className="ml-1.5 rounded bg-primary/15 px-1 py-px align-middle text-[10px] leading-none text-primary">
+                    <span className="ml-1.5 rounded bg-primary/15 px-1 py-px align-middle text-meta leading-none text-primary">
                       推荐
                     </span>
                   )}
                 </span>
-                <span className="mt-0.5 block whitespace-pre-wrap text-[11px] leading-snug text-fg-muted">
+                <span className="mt-0.5 block whitespace-pre-wrap text-meta leading-snug text-fg-muted">
                   {option.summary}
                 </span>
                 {option.tradeoffs && option.tradeoffs.length > 0 && (
-                  <span className="mt-1 block text-[11px] leading-snug text-fg-muted/80">
+                  <span className="mt-1 block text-meta leading-snug text-fg-muted/80">
                     {option.tradeoffs.join(' · ')}
                   </span>
                 )}
@@ -139,14 +139,14 @@ export function ChoicePrompt({ request, onRespond }: ChoicePromptProps) {
       </div>
 
       {request.recommendReason && (
-        <p className="mt-1.5 text-[11px] leading-snug text-fg-muted/80">{request.recommendReason}</p>
+        <p className="mt-1.5 text-meta leading-snug text-fg-muted/80">{request.recommendReason}</p>
       )}
 
       <div className="mt-2 flex justify-end">
         <button
           type="button"
           onClick={() => onRespond(null)}
-          className="rounded-md border border-border px-2.5 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          className="rounded-md border border-border px-2.5 py-1 text-meta text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
         >
           都不合适
         </button>

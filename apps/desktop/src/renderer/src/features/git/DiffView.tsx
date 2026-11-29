@@ -152,28 +152,28 @@ export function DiffView({ diff }: { diff: GitDiff }) {
   const highlight = language !== null && lines.length <= MAX_HIGHLIGHT_LINES
 
   if (diff.error) {
-    return <p className="px-3 py-4 text-xs leading-relaxed text-red-400">{diff.error}</p>
+    return <p className="px-3 py-4 text-body-sm leading-relaxed text-red-400">{diff.error}</p>
   }
 
   if (lines.length === 0) {
-    return <p className="px-3 py-4 text-xs leading-relaxed text-fg-muted">{diff.note ?? '没有可展示的差异'}</p>
+    return <p className="px-3 py-4 text-body-sm leading-relaxed text-fg-muted">{diff.note ?? '没有可展示的差异'}</p>
   }
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       {diff.note && (
-        <p className="sticky top-0 z-10 border-b border-border bg-surface-raised px-3 py-1 text-[11px] text-fg-muted">
+        <p className="sticky top-0 z-10 border-b border-border bg-surface-raised px-3 py-1 text-meta text-fg-muted">
           {diff.note}
         </p>
       )}
 
-      <div className="min-w-max font-mono text-[11px] leading-[1.7]">
+      <div className="min-w-max font-mono text-meta leading-[1.7]">
         {lines.map((line, index) => (
           <div key={index} className={cn('flex', ROW_STYLES[line.kind])}>
-            <span className="w-9 shrink-0 select-none pr-1 text-right text-[10px] text-fg-muted/40">
+            <span className="w-9 shrink-0 select-none pr-1 text-right text-meta text-fg-muted/40">
               {line.oldNumber ?? ''}
             </span>
-            <span className="w-9 shrink-0 select-none pr-2 text-right text-[10px] text-fg-muted/40">
+            <span className="w-9 shrink-0 select-none pr-2 text-right text-meta text-fg-muted/40">
               {line.newNumber ?? ''}
             </span>
             <span className="whitespace-pre pr-4">
@@ -196,7 +196,7 @@ export function DiffView({ diff }: { diff: GitDiff }) {
       </div>
 
       {diff.truncated && (
-        <p className="px-3 py-2 text-[11px] text-amber-400">差异过长，仅展示开头部分</p>
+        <p className="px-3 py-2 text-meta text-amber-400">差异过长，仅展示开头部分</p>
       )}
     </div>
   )

@@ -64,7 +64,7 @@ export function AppToolbar() {
           className={cn(BUTTON_BASE, 'px-1.5', changesVisible && 'bg-surface-hover text-fg')}
         >
           <GitBranch size={13} />
-          {changedFiles > 0 && <span className="text-[11px]">{changedFiles}</span>}
+          {changedFiles > 0 && <span className="text-meta">{changedFiles}</span>}
         </button>
       )}
 

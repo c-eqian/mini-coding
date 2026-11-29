@@ -114,7 +114,7 @@ export function ChatPanel() {
         )}
 
         {notice && (
-          <div className="mx-auto flex max-w-3xl items-start gap-2 rounded-card border border-border bg-surface-raised px-3 py-2 text-xs text-fg-muted">
+          <div className="mx-auto flex max-w-3xl items-start gap-2 rounded-card border border-border bg-surface-raised px-3 py-2 text-body-sm text-fg-muted">
             <Info size={14} className="mt-0.5 shrink-0" />
             <span className="min-w-0 flex-1">{notice}</span>
             <button

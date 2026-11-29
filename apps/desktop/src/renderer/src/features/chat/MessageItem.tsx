@@ -78,7 +78,7 @@ export function MessageItem({
           </button>
         )}
 
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-sm text-primary-fg">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
           {message.content}
         </div>
 
@@ -147,7 +147,7 @@ export function MessageItem({
               <div className="mt-2 flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100">
                 {message.usage && (
                   <span
-                    className="text-[11px] text-fg-muted"
+                    className="text-meta text-fg-muted"
                     title={`精确值：本次 ${exactTokens(message.usage.totalTokens)}（输入 ${exactTokens(
                       message.usage.promptTokens
                     )} / 输出 ${exactTokens(message.usage.completionTokens)}）`}
@@ -202,14 +202,14 @@ export function StreamingMessage({ content, reasoning, calls, onStop }: Streamin
           {content ? (
             <Markdown content={content} />
           ) : (
-            <p className="text-sm text-fg-muted">正在生成…</p>
+            <p className="text-body text-fg-muted">正在生成…</p>
           )}
 
           <div className="mt-2 flex justify-end opacity-0 transition-opacity group-hover/stream:opacity-100 focus-within:opacity-100">
             <button
               type="button"
               onClick={onStop}
-              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-meta text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
             >
               <Square size={10} />
               停止生成
@@ -230,7 +230,7 @@ interface ErrorBannerProps {
 /** 生成失败时的提示与重试入口 */
 export function ErrorBanner({ message, onRetry, onDismiss }: ErrorBannerProps) {
   return (
-    <div className="flex items-start gap-2 rounded-card border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+    <div className="flex items-start gap-2 rounded-card border border-red-500/30 bg-red-500/10 px-3 py-2 text-body-sm text-red-400">
       <AlertCircle size={14} className="mt-0.5 shrink-0" />
       <span className="min-w-0 flex-1 break-all">{message}</span>
       <button

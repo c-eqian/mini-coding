@@ -55,8 +55,8 @@ export function ConfirmDialog({
             className={destructive ? 'mt-0.5 shrink-0 text-red-400' : 'mt-0.5 shrink-0 text-fg-muted'}
           />
           <div className="min-w-0">
-            <p className="text-sm font-medium">{title}</p>
-            <p className="mt-1 break-words text-xs leading-relaxed text-fg-muted">{description}</p>
+            <p className="text-body font-medium">{title}</p>
+            <p className="mt-1 break-words text-body-sm leading-relaxed text-fg-muted">{description}</p>
           </div>
         </div>
 
@@ -64,7 +64,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="rounded-md border border-border px-2.5 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             取消
           </button>
@@ -73,8 +73,8 @@ export function ConfirmDialog({
             onClick={onConfirm}
             className={
               destructive
-                ? 'rounded-md bg-red-600 px-2.5 py-1 text-xs text-white transition-opacity hover:opacity-90'
-                : 'rounded-md bg-primary px-2.5 py-1 text-xs text-primary-fg transition-opacity hover:opacity-90'
+                ? 'rounded-md bg-red-600 px-2.5 py-1 text-body-sm text-white transition-opacity hover:opacity-90'
+                : 'rounded-md bg-primary px-2.5 py-1 text-body-sm text-primary-fg transition-opacity hover:opacity-90'
             }
           >
             {confirmLabel}

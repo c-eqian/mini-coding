@@ -24,7 +24,12 @@ export function backgroundDirectory(): string {
 }
 
 function defaultSettings(): AppearanceSettings {
-  return { themeId: DEFAULT_THEME_ID, background: { ...DEFAULT_BACKGROUND }, showReasoning: false }
+  return {
+    themeId: DEFAULT_THEME_ID,
+    background: { ...DEFAULT_BACKGROUND },
+    showReasoning: false,
+    fontSize: 'default'
+  }
 }
 
 /** 读取外观设置；任何一项不合法都退回默认值，不让脏数据卡住启动 */
@@ -35,7 +40,8 @@ function readSettings(): AppearanceSettings {
   return {
     themeId: resolveThemeId(parsed.data.themeId),
     background: parsed.data.background,
-    showReasoning: parsed.data.showReasoning
+    showReasoning: parsed.data.showReasoning,
+    fontSize: parsed.data.fontSize
   }
 }
 
@@ -69,7 +75,8 @@ export function saveAppearance(input: AppearanceSettings): AppearanceSettings {
   const settings: AppearanceSettings = {
     themeId: resolveThemeId(parsed.themeId),
     background: parsed.background,
-    showReasoning: parsed.showReasoning
+    showReasoning: parsed.showReasoning,
+    fontSize: parsed.fontSize
   }
 
   writePreference(APPEARANCE_KEY, settings)
@@ -116,6 +123,7 @@ export async function removeBackground(): Promise<AppearanceSettings> {
   return saveAppearance({
     themeId: settings.themeId,
     background: { ...DEFAULT_BACKGROUND },
-    showReasoning: settings.showReasoning
+    showReasoning: settings.showReasoning,
+    fontSize: settings.fontSize
   })
 }

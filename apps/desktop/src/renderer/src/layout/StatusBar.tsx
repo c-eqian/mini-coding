@@ -27,7 +27,7 @@ export function StatusBar() {
   const project = projects.find((item) => item.id === activeProjectId) ?? null
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-2 border-t border-border bg-surface px-3 text-xs text-fg-muted">
+    <footer className="flex h-7 shrink-0 items-center gap-2 border-t border-border bg-surface px-3 text-body-sm text-fg-muted">
       <span className="min-w-0 truncate" title={project?.path}>
         {project?.name ?? '未选择项目'}
       </span>

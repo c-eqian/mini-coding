@@ -3,6 +3,7 @@ import {
   DEFAULT_BACKGROUND,
   DEFAULT_THEME_ID,
   type BackgroundSettings,
+  type FontSize,
   type ThemeView
 } from '@mini-coding/shared'
 
@@ -15,12 +16,15 @@ interface AppearanceState {
   backgroundDataUrl: string | null
   /** 对话里是否显示模型的思考过程 */
   showReasoning: boolean
+  /** 界面字号档位 */
+  fontSize: FontSize
   /** 上一次操作的失败原因，例如主题包不合法、图片过大 */
   message: string | null
   load: () => Promise<void>
   setTheme: (id: string) => Promise<void>
   updateBackground: (patch: Partial<BackgroundSettings>) => Promise<void>
   setShowReasoning: (show: boolean) => Promise<void>
+  setFontSize: (size: FontSize) => Promise<void>
   pickBackground: () => Promise<void>
   clearBackground: () => Promise<void>
   importTheme: () => Promise<void>
@@ -28,7 +32,10 @@ interface AppearanceState {
   dismissMessage: () => void
 }
 
-/** 外观状态：主题列表与当前选择，读写都经过主进程落库 */
+/**
+ * 外观状态：主题列表与当前选择，读写都经过主进程落库。
+ * 落库是整份覆盖，所以每处 save 都必须带上全部字段，否则会把没动的项重置。
+ */
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   loaded: false,
   themes: [],
@@ -36,6 +43,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   background: { ...DEFAULT_BACKGROUND },
   backgroundDataUrl: null,
   showReasoning: false,
+  fontSize: 'default',
   message: null,
 
   async load() {
@@ -50,6 +58,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
       background: appearance.background,
       backgroundDataUrl: appearance.backgroundDataUrl,
       showReasoning: appearance.showReasoning,
+      fontSize: appearance.fontSize,
       loaded: true
     })
   },
@@ -60,7 +69,8 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
     const saved = await window.api.appearance.save({
       themeId,
       background: get().background,
-      showReasoning: get().showReasoning
+      showReasoning: get().showReasoning,
+      fontSize: get().fontSize
     })
     set({ themeId: saved.themeId })
   },
@@ -71,7 +81,8 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
     const saved = await window.api.appearance.save({
       themeId: get().themeId,
       background,
-      showReasoning: get().showReasoning
+      showReasoning: get().showReasoning,
+      fontSize: get().fontSize
     })
     set({ background: saved.background })
   },
@@ -81,9 +92,21 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
     const saved = await window.api.appearance.save({
       themeId: get().themeId,
       background: get().background,
-      showReasoning
+      showReasoning,
+      fontSize: get().fontSize
     })
     set({ showReasoning: saved.showReasoning })
+  },
+
+  async setFontSize(fontSize) {
+    set({ fontSize })
+    const saved = await window.api.appearance.save({
+      themeId: get().themeId,
+      background: get().background,
+      showReasoning: get().showReasoning,
+      fontSize
+    })
+    set({ fontSize: saved.fontSize })
   },
 
   async pickBackground() {

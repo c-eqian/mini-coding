@@ -80,7 +80,7 @@ export function SessionSidebar() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索会话"
-            className="w-full bg-transparent text-xs outline-none placeholder:text-fg-muted"
+            className="w-full bg-transparent text-body-sm outline-none placeholder:text-fg-muted"
           />
         </div>
       </div>
@@ -111,7 +111,7 @@ export function SessionSidebar() {
 
             {visibleLoose.length > 0 && (
               <div className="pt-1">
-                <p className="px-2 py-1 text-[11px] text-fg-muted">未归档</p>
+                <p className="px-2 py-1 text-meta text-fg-muted">未归档</p>
                 {visibleLoose.map((session) => (
                   <SessionRow
                     key={session.id}
@@ -157,7 +157,7 @@ function ProjectGroup({
     <div onMouseLeave={() => setConfirming(false)}>
       <div
         className={cn(
-          'group flex items-center gap-1 rounded-md px-1.5 py-1 text-xs transition-colors',
+          'group flex items-center gap-1 rounded-md px-1.5 py-1 text-body-sm transition-colors',
           active ? 'bg-surface-hover text-fg' : 'text-fg-muted hover:bg-surface-hover'
         )}
       >
@@ -195,7 +195,7 @@ function ProjectGroup({
             <button
               type="button"
               onClick={onRemove}
-              className="rounded px-1 text-[11px] text-red-400 hover:bg-red-500/10"
+              className="rounded px-1 text-meta text-red-400 hover:bg-red-500/10"
             >
               确认删除
             </button>
@@ -216,7 +216,7 @@ function ProjectGroup({
       {expanded && (
         <div className="mt-0.5 space-y-0.5">
           {sessions.length === 0 ? (
-            <p className="px-2 py-1 pl-7 text-[11px] text-fg-muted/70">还没有会话</p>
+            <p className="px-2 py-1 pl-7 text-meta text-fg-muted/70">还没有会话</p>
           ) : (
             sessions.map((session) => (
               <SessionRow key={session.id} session={session} active={session.id === activeSessionId} />
@@ -257,7 +257,7 @@ function SessionRow({ session, active }: SessionRowProps) {
           defaultValue={session.title}
           onBlur={(event) => commitRename(event.currentTarget.value)}
           onKeyDown={handleKeyDown}
-          className="w-full rounded border border-primary bg-surface px-1.5 py-0.5 text-xs outline-none"
+          className="w-full rounded border border-primary bg-surface px-1.5 py-0.5 text-body-sm outline-none"
         />
       </div>
     )
@@ -267,7 +267,7 @@ function SessionRow({ session, active }: SessionRowProps) {
     <div
       onMouseLeave={() => setConfirming(false)}
       className={cn(
-        'group flex items-center gap-1 rounded-md py-1 pl-7 pr-1.5 text-xs transition-colors',
+        'group flex items-center gap-1 rounded-md py-1 pl-7 pr-1.5 text-body-sm transition-colors',
         active ? 'bg-primary/15 text-fg' : 'text-fg-muted hover:bg-surface-hover'
       )}
     >
@@ -287,7 +287,7 @@ function SessionRow({ session, active }: SessionRowProps) {
           <button
             type="button"
             onClick={() => void removeSession(session.id, session.projectId)}
-            className="rounded px-1 text-[11px] text-red-400 hover:bg-red-500/10"
+            className="rounded px-1 text-meta text-red-400 hover:bg-red-500/10"
           >
             确认删除
           </button>

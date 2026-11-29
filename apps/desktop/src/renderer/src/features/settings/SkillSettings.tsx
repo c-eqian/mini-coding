@@ -57,7 +57,7 @@ export function SkillSettings() {
   return (
     <div className="space-y-3">
       {error && (
-        <p className="flex items-center gap-2 break-all text-[11px] text-amber-400">
+        <p className="flex items-center gap-2 break-all text-meta text-amber-400">
           <span className="min-w-0 flex-1">{error}</span>
           <button
             type="button"
@@ -70,12 +70,12 @@ export function SkillSettings() {
       )}
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-fg-muted">已加载 {skills.length} 个技能</p>
+        <p className="text-body-sm text-fg-muted">已加载 {skills.length} 个技能</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => void handleImport()}
-            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <Upload size={12} />
             导入技能
@@ -85,7 +85,7 @@ export function SkillSettings() {
             aria-label="导入技能压缩包"
             title="导入技能压缩包"
             onClick={() => void handleImportZip()}
-            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <FileArchive size={12} />
           </button>
@@ -104,7 +104,7 @@ export function SkillSettings() {
       {notice && (
         <p
           className={cn(
-            'rounded-md border px-3 py-2 text-xs leading-relaxed',
+            'rounded-md border px-3 py-2 text-body-sm leading-relaxed',
             notice.kind === 'error'
               ? 'border-red-500/40 bg-red-500/10 text-red-400'
               : 'border-border bg-surface text-fg-muted'
@@ -117,8 +117,8 @@ export function SkillSettings() {
       {skills.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border py-10 text-center">
           <Sparkles size={18} className="text-fg-muted" />
-          <p className="text-sm">{loading ? '正在读取技能…' : '还没有技能'}</p>
-          <p className="max-w-[320px] text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">{loading ? '正在读取技能…' : '还没有技能'}</p>
+          <p className="max-w-[320px] text-body-sm leading-relaxed text-fg-muted">
             带 SKILL.md 的目录，放在全局或项目内的 .mini-coding/skills。
           </p>
         </div>
@@ -150,12 +150,12 @@ function SkillCard({ skill, onToggle, onReveal, onRemove }: SkillCardProps) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm">{skill.name}</span>
-            <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">
+            <span className="truncate text-body">{skill.name}</span>
+            <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
               {skill.builtin ? '内置' : skill.source === 'global' ? '全局' : '项目'}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-xs text-fg-muted" title={skill.directory}>
+          <p className="mt-0.5 truncate text-body-sm text-fg-muted" title={skill.directory}>
             {skill.directory}
           </p>
         </div>
@@ -204,18 +204,18 @@ function SkillCard({ skill, onToggle, onReveal, onRemove }: SkillCardProps) {
       </div>
 
       {skill.error ? (
-        <p className="mt-2 text-xs leading-relaxed text-red-400">加载失败：{skill.error}</p>
+        <p className="mt-2 text-body-sm leading-relaxed text-red-400">加载失败：{skill.error}</p>
       ) : (
         <>
           {skill.description && (
-            <p className="mt-2 text-xs leading-relaxed text-fg-muted">{skill.description}</p>
+            <p className="mt-2 text-body-sm leading-relaxed text-fg-muted">{skill.description}</p>
           )}
           {skill.triggers.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1">
               {skill.triggers.map((trigger) => (
                 <span
                   key={trigger}
-                  className="rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted"
+                  className="rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted"
                 >
                   {trigger}
                 </span>

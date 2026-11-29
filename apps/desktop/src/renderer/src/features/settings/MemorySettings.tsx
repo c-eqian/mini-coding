@@ -43,8 +43,8 @@ export function MemorySettings() {
     return (
       <div className="flex flex-col items-center gap-2 py-12 text-center">
         <Brain size={18} className="text-fg-muted" />
-        <p className="text-sm">还没有选择项目</p>
-        <p className="max-w-[320px] text-xs leading-relaxed text-fg-muted">
+        <p className="text-body">还没有选择项目</p>
+        <p className="max-w-[320px] text-body-sm leading-relaxed text-fg-muted">
           记忆按项目存放，先选一个项目。
         </p>
       </div>
@@ -58,8 +58,8 @@ export function MemorySettings() {
     <div className="space-y-4">
       <section className="flex items-start justify-between gap-3 rounded-card border border-border bg-surface p-3">
         <div className="min-w-0">
-          <p className="text-sm">自动沉淀项目记忆</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">自动沉淀项目记忆</p>
+          <p className="mt-0.5 text-body-sm leading-relaxed text-fg-muted">
             每轮结束后沉淀约定到{' '}
             <span className="font-mono">.mini-coding/memory.md</span>，并注入提示。
           </p>
@@ -88,7 +88,7 @@ export function MemorySettings() {
 
       <section className="space-y-2 rounded-card border border-border bg-surface p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-fg-muted">
+          <p className="text-body-sm text-fg-muted">
             {loading ? '正在读取…' : `已有 ${entries.length} 条记忆`}
           </p>
 
@@ -96,7 +96,7 @@ export function MemorySettings() {
             <button
               type="button"
               onClick={() => void reveal()}
-              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
             >
               <FolderOpen size={11} />
               打开文件
@@ -105,7 +105,7 @@ export function MemorySettings() {
               type="button"
               disabled={busy || entries.length === 0}
               onClick={() => void clear()}
-              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
             >
               <Trash2 size={11} />
               清空
@@ -123,14 +123,14 @@ export function MemorySettings() {
             onKeyDown={(event) => {
               if (event.key === 'Enter') void submitEntry()
             }}
-            className="min-w-0 flex-1 rounded-md border border-border bg-overlay px-2 py-1.5 text-xs outline-none transition-colors focus:border-primary disabled:opacity-40"
+            className="min-w-0 flex-1 rounded-md border border-border bg-overlay px-2 py-1.5 text-body-sm outline-none transition-colors focus:border-primary disabled:opacity-40"
           />
           <button
             type="button"
             aria-label="添加记忆"
             disabled={busy || newEntry.trim().length === 0}
             onClick={() => void submitEntry()}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
           >
             <Plus size={11} />
             添加
@@ -138,7 +138,7 @@ export function MemorySettings() {
         </div>
 
         {entries.length === 0 ? (
-          <p className="rounded bg-overlay px-2 py-3 text-[11px] leading-relaxed text-fg-muted">
+          <p className="rounded bg-overlay px-2 py-3 text-meta leading-relaxed text-fg-muted">
             还没有沉淀内容。
           </p>
         ) : (
@@ -146,7 +146,7 @@ export function MemorySettings() {
             {entries.map((entry) => (
               <li
                 key={entry}
-                className="flex items-start gap-2 rounded bg-overlay px-2 py-1.5 text-[11px] leading-relaxed text-fg-muted"
+                className="flex items-start gap-2 rounded bg-overlay px-2 py-1.5 text-meta leading-relaxed text-fg-muted"
               >
                 <span className="min-w-0 flex-1 break-words">{entry}</span>
                 <button
@@ -167,16 +167,16 @@ export function MemorySettings() {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-fg-muted">直接编辑原文</span>
+          <span className="text-body-sm text-fg-muted">直接编辑原文</span>
           <div className="flex items-center gap-2">
-            {dirty && <span className="text-[11px] text-amber-400">有未保存的改动</span>}
+            {dirty && <span className="text-meta text-amber-400">有未保存的改动</span>}
             <button
               type="button"
               aria-label="保存记忆"
               disabled={busy || !dirty}
               onClick={() => void save()}
               className={cn(
-                'rounded-md px-2.5 py-1 text-xs transition-opacity',
+                'rounded-md px-2.5 py-1 text-body-sm transition-opacity',
                 !busy && dirty
                   ? 'bg-primary text-primary-fg hover:opacity-90'
                   : 'cursor-not-allowed bg-surface-hover text-fg-muted'
@@ -193,13 +193,13 @@ export function MemorySettings() {
           rows={8}
           spellCheck={false}
           onChange={(event) => setDraft(event.target.value)}
-          className="w-full resize-y rounded-md border border-border bg-overlay px-2 py-1.5 font-mono text-[11px] leading-relaxed text-fg outline-none transition-colors focus:border-primary"
+          className="w-full resize-y rounded-md border border-border bg-overlay px-2 py-1.5 font-mono text-meta leading-relaxed text-fg outline-none transition-colors focus:border-primary"
         />
 
-        <p className="text-[11px] text-fg-muted">{view?.path}</p>
+        <p className="text-meta text-fg-muted">{view?.path}</p>
 
         {notice && (
-          <p className={cn('text-[11px]', notice.kind === 'error' ? 'text-red-400' : 'text-fg-muted')}>
+          <p className={cn('text-meta', notice.kind === 'error' ? 'text-red-400' : 'text-fg-muted')}>
             {notice.text}
           </p>
         )}

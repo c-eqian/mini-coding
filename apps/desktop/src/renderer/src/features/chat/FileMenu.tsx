@@ -18,7 +18,7 @@ export function FileMenu({ files, activeIndex, emptyHint, onPick, onHover }: Fil
       <div
         role="status"
         aria-label="文件面板"
-        className="absolute bottom-full left-0 right-0 mb-2 rounded-card border border-border bg-overlay px-3 py-2 text-xs text-fg-muted shadow-lg"
+        className="absolute bottom-full left-0 right-0 mb-2 rounded-card border border-border bg-overlay px-3 py-2 text-body-sm text-fg-muted shadow-lg"
       >
         {emptyHint}
       </div>
@@ -40,7 +40,7 @@ export function FileMenu({ files, activeIndex, emptyHint, onPick, onHover }: Fil
           onMouseEnter={() => onHover(index)}
           onClick={() => onPick(file)}
           className={cn(
-            'flex w-full items-baseline gap-2 px-3 py-2 text-left text-xs transition-colors',
+            'flex w-full items-baseline gap-2 px-3 py-2 text-left text-body-sm transition-colors',
             index === activeIndex ? 'bg-surface-hover text-fg' : 'text-fg-muted'
           )}
         >

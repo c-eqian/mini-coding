@@ -50,7 +50,7 @@ export function UsageSettings() {
   if (!summary) {
     if (failed) {
       return (
-        <div className="flex flex-col items-center gap-2 py-12 text-center text-xs text-fg-muted">
+        <div className="flex flex-col items-center gap-2 py-12 text-center text-body-sm text-fg-muted">
           <p className="break-all">统计失败：{notice}</p>
           <button
             type="button"
@@ -64,7 +64,7 @@ export function UsageSettings() {
     }
 
     return (
-      <div className="flex items-center justify-center gap-2 py-12 text-xs text-fg-muted">
+      <div className="flex items-center justify-center gap-2 py-12 text-body-sm text-fg-muted">
         <Loader2 size={14} className={cn(loading && 'animate-spin')} />
         正在统计…
       </div>
@@ -104,7 +104,7 @@ export function UsageSettings() {
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] leading-relaxed text-fg-muted">
+        <p className="text-meta leading-relaxed text-fg-muted">
           共 {totals.sessions} 个会话，{totals.measuredTurns} 轮记录了用量。
           {totals.cacheWriteTokens > 0 &&
             `缓存写入 ${formatTokens(totals.cacheWriteTokens)} tokens。`}
@@ -125,11 +125,11 @@ export function UsageSettings() {
         </div>
       </div>
 
-      {notice && <p className="break-all text-[11px] text-fg-muted">{notice}</p>}
+      {notice && <p className="break-all text-meta text-fg-muted">{notice}</p>}
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-fg-muted">按天</p>
+          <p className="text-body-sm text-fg-muted">按天</p>
           <div className="flex items-center gap-1">
             {[7, 14, 30].map((days) => (
               <button
@@ -138,7 +138,7 @@ export function UsageSettings() {
                 aria-label={`最近 ${days} 天`}
                 onClick={() => setRange(days)}
                 className={cn(
-                  'rounded-md border px-1.5 py-0.5 text-[11px] transition-colors',
+                  'rounded-md border px-1.5 py-0.5 text-meta transition-colors',
                   range === days
                     ? 'border-primary text-fg'
                     : 'border-border text-fg-muted hover:text-fg'
@@ -151,9 +151,9 @@ export function UsageSettings() {
         </div>
 
         {dayRows.length === 0 ? (
-          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">这段时间没有记录。</p>
+          <p className="rounded bg-overlay px-2 py-3 text-meta text-fg-muted">这段时间没有记录。</p>
         ) : (
-          <table className="w-full text-[11px]">
+          <table className="w-full text-meta">
             <thead className="text-fg-muted">
               <tr className="border-b border-border">
                 <th className="py-1 text-left font-normal">日期</th>
@@ -185,15 +185,15 @@ export function UsageSettings() {
       </section>
 
       <section className="space-y-2">
-        <p className="text-xs text-fg-muted">按模型</p>
+        <p className="text-body-sm text-fg-muted">按模型</p>
         {summary.byModel.length === 0 ? (
-          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">还没有记录。</p>
+          <p className="rounded bg-overlay px-2 py-3 text-meta text-fg-muted">还没有记录。</p>
         ) : (
           <ul className="space-y-1">
             {summary.byModel.map((bucket) => (
               <li
                 key={bucket.key}
-                className="flex items-center gap-2 rounded bg-overlay px-2 py-1.5 text-[11px] text-fg-muted"
+                className="flex items-center gap-2 rounded bg-overlay px-2 py-1.5 text-meta text-fg-muted"
               >
                 <Cpu size={11} className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate" title={bucket.label}>
@@ -210,15 +210,15 @@ export function UsageSettings() {
       </section>
 
       <section className="space-y-2">
-        <p className="text-xs text-fg-muted">按会话</p>
+        <p className="text-body-sm text-fg-muted">按会话</p>
         {summary.bySession.length === 0 ? (
-          <p className="rounded bg-overlay px-2 py-3 text-[11px] text-fg-muted">还没有会话。</p>
+          <p className="rounded bg-overlay px-2 py-3 text-meta text-fg-muted">还没有会话。</p>
         ) : (
           <ul className="space-y-1">
             {summary.bySession.map((bucket) => (
               <li
                 key={bucket.key}
-                className="flex items-center gap-2 rounded bg-overlay px-2 py-1.5 text-[11px] text-fg-muted"
+                className="flex items-center gap-2 rounded bg-overlay px-2 py-1.5 text-meta text-fg-muted"
               >
                 <BarChart3 size={11} className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate" title={bucket.label}>
@@ -257,8 +257,8 @@ function withinDays(key: string, days: number): boolean {
 function StatCard({ label, value, title }: { label: string; value: number | string; title?: string }) {
   return (
     <div className="rounded-card border border-border bg-surface p-2.5">
-      <p className="text-[11px] text-fg-muted">{label}</p>
-      <p className="mt-0.5 text-sm" title={title}>
+      <p className="text-meta text-fg-muted">{label}</p>
+      <p className="mt-0.5 text-body" title={title}>
         {typeof value === 'number' ? value.toLocaleString() : value}
       </p>
     </div>
@@ -278,7 +278,7 @@ function ExportButton({ label, busy, onClick }: ExportButtonProps) {
       aria-label={label}
       disabled={busy}
       onClick={onClick}
-      className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+      className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:opacity-40"
     >
       {busy ? <Loader2 size={11} className="animate-spin" /> : <Download size={11} />}
       {label.replace('导出', '')}

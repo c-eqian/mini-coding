@@ -23,7 +23,7 @@ export function ThinkingBody({ text, streaming = false }: { text: string; stream
   return (
     <p
       ref={bodyRef}
-      className="max-h-64 overflow-y-auto whitespace-pre-wrap px-2.5 py-2 text-xs leading-relaxed text-fg-muted"
+      className="max-h-64 overflow-y-auto whitespace-pre-wrap px-2.5 py-2 text-body-sm leading-relaxed text-fg-muted"
     >
       {text}
     </p>
@@ -54,7 +54,7 @@ export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
       <button
         type="button"
         onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:text-fg"
+        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:text-fg"
       >
         <ChevronRight
           size={12}
@@ -68,7 +68,7 @@ export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {
       {expanded && (
         <p
           ref={bodyRef}
-          className="max-h-64 overflow-y-auto whitespace-pre-wrap border-t border-border px-2.5 py-2 text-xs leading-relaxed text-fg-muted"
+          className="max-h-64 overflow-y-auto whitespace-pre-wrap border-t border-border px-2.5 py-2 text-body-sm leading-relaxed text-fg-muted"
         >
           {text}
         </p>

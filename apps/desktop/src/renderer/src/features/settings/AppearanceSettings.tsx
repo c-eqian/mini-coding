@@ -27,7 +27,7 @@ export function AppearanceSettings() {
   return (
     <div className="space-y-6">
       {message && (
-        <div className="flex items-start justify-between gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-fg">
+        <div className="flex items-start justify-between gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-body-sm leading-relaxed text-fg">
           <span className="min-w-0 break-words">{message}</span>
           <button
             type="button"
@@ -42,12 +42,12 @@ export function AppearanceSettings() {
 
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-medium text-fg-muted">主题</p>
+          <p className="text-body-sm font-medium text-fg-muted">主题</p>
           <button
             type="button"
             title="主题包是包含 id / name / appearance / tokens 的 JSON 文件"
             onClick={() => void importTheme()}
-            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <Upload size={12} />
             导入主题包
@@ -67,34 +67,8 @@ export function AppearanceSettings() {
         </div>
       </section>
 
-      <ConversationSection />
-
       <BackgroundSection />
     </div>
-  )
-}
-
-/** 对话里的展示开关 */
-function ConversationSection() {
-  const showReasoning = useAppearanceStore((state) => state.showReasoning)
-  const setShowReasoning = useAppearanceStore((state) => state.setShowReasoning)
-
-  return (
-    <section>
-      <p className="mb-2 text-xs font-medium text-fg-muted">对话</p>
-
-      <label className="flex items-center justify-between gap-3">
-        <span className="text-xs text-fg-muted">显示思考过程</span>
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label="显示思考过程"
-          checked={showReasoning}
-          onChange={(event) => void setShowReasoning(event.target.checked)}
-          className="h-4 w-4 accent-primary"
-        />
-      </label>
-    </section>
   )
 }
 
@@ -127,8 +101,8 @@ function ThemeCard({ theme, active, onSelect, onRemove }: ThemeCardProps) {
           )}
         </span>
 
-        <span className="mt-2 block truncate text-sm">{theme.name}</span>
-        <span className="block text-[11px] text-fg-muted">{theme.builtin ? '内置' : '导入'}</span>
+        <span className="mt-2 block truncate text-body">{theme.name}</span>
+        <span className="block text-meta text-fg-muted">{theme.builtin ? '内置' : '导入'}</span>
       </button>
 
       {!theme.builtin && (
@@ -157,12 +131,12 @@ function BackgroundSection() {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-medium text-fg-muted">背景图片</p>
+        <p className="text-body-sm font-medium text-fg-muted">背景图片</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => void pickBackground()}
-            className="rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             {dataUrl ? '更换图片' : '选择图片'}
           </button>
@@ -170,7 +144,7 @@ function BackgroundSection() {
             <button
               type="button"
               onClick={() => void clearBackground()}
-              className="rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              className="rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
             >
               移除
             </button>
@@ -179,7 +153,7 @@ function BackgroundSection() {
       </div>
 
       {!dataUrl ? (
-        <p className="text-xs leading-relaxed text-fg-muted">
+        <p className="text-body-sm leading-relaxed text-fg-muted">
           支持 png / jpg / webp / gif / bmp / svg。
         </p>
       ) : (
@@ -190,13 +164,13 @@ function BackgroundSection() {
               alt=""
               className="h-14 w-24 shrink-0 rounded-md border border-border object-cover"
             />
-            <p className="min-w-0 truncate text-xs text-fg-muted" title={background.name ?? ''}>
+            <p className="min-w-0 truncate text-body-sm text-fg-muted" title={background.name ?? ''}>
               {background.name}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="w-16 shrink-0 text-xs text-fg-muted">铺满方式</span>
+            <span className="w-16 shrink-0 text-body-sm text-fg-muted">铺满方式</span>
             <div className="flex gap-1">
               {FILL_OPTIONS.map((option) => (
                 <button
@@ -204,7 +178,7 @@ function BackgroundSection() {
                   type="button"
                   onClick={() => void updateBackground({ fill: option.value })}
                   className={cn(
-                    'rounded-md border px-2 py-1 text-xs transition-colors',
+                    'rounded-md border px-2 py-1 text-body-sm transition-colors',
                     background.fill === option.value
                       ? 'border-primary text-fg'
                       : 'border-border text-fg-muted hover:bg-surface-hover'
@@ -262,7 +236,7 @@ interface SliderProps {
 function Slider({ label, value, min, max, step, format, onChange }: SliderProps) {
   return (
     <label className="flex items-center gap-3">
-      <span className="w-16 shrink-0 text-xs text-fg-muted">{label}</span>
+      <span className="w-16 shrink-0 text-body-sm text-fg-muted">{label}</span>
       <input
         type="range"
         aria-label={label}
@@ -273,7 +247,7 @@ function Slider({ label, value, min, max, step, format, onChange }: SliderProps)
         onChange={(event) => onChange(Number(event.target.value))}
         className="w-full accent-primary"
       />
-      <span className="w-12 shrink-0 text-right text-xs text-fg-muted">{format(value)}</span>
+      <span className="w-12 shrink-0 text-right text-body-sm text-fg-muted">{format(value)}</span>
     </label>
   )
 }

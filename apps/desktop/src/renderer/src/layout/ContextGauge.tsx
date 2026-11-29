@@ -106,7 +106,7 @@ export function ContextGauge() {
               className={cn('transition-all duration-300', tone)}
             />
           </svg>
-          <span className={cn('absolute text-[10px] leading-none tabular-nums', tone)}>
+          <span className={cn('absolute text-meta leading-none tabular-nums', tone)}>
             {ringLabel}
           </span>
         </span>
@@ -117,7 +117,7 @@ export function ContextGauge() {
       </div>
 
       {/* 看板贴在状态栏最右侧，面板必须向左展开，否则会被窗口右边裁掉 */}
-      <div className="invisible absolute bottom-full right-0 z-40 mb-1 w-64 rounded-card border border-border bg-overlay p-2.5 text-[11px] opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+      <div className="invisible absolute bottom-full right-0 z-40 mb-1 w-64 rounded-card border border-border bg-overlay p-2.5 text-meta opacity-0 shadow-2xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
         <p className="text-fg">上下文占用 {usage.percent}%</p>
         <p className="mt-0.5 text-fg-muted">
           {formatTokens(used)} / {formatTokens(usage.windowTokens)} tokens ·{' '}

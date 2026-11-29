@@ -101,7 +101,7 @@ export function PermissionModeSwitcher() {
         aria-expanded={open}
         title={`权限模式：${info.label}（Shift + Tab 循环切换）`}
         className={cn(
-          'flex h-7 items-center gap-1 rounded-md px-1.5 text-xs transition-colors',
+          'flex h-7 items-center gap-1 rounded-md px-1.5 text-body-sm transition-colors',
           MODE_TONE[mode],
           open && 'bg-surface-hover'
         )}
@@ -140,10 +140,10 @@ export function PermissionModeSwitcher() {
                   className={cn('mt-1 shrink-0', active ? 'opacity-100 text-primary' : 'opacity-0')}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block text-xs', active ? 'text-fg' : 'text-fg-muted')}>
+                  <span className={cn('block text-body-sm', active ? 'text-fg' : 'text-fg-muted')}>
                     {item.label}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-fg-muted/80">
+                  <span className="mt-0.5 block text-meta leading-snug text-fg-muted/80">
                     {item.description}
                   </span>
                 </span>

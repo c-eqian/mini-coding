@@ -45,7 +45,7 @@ export function PluginSettings() {
   return (
     <div className="space-y-3">
       {error && (
-        <p className="flex items-center gap-2 break-all text-[11px] text-amber-400">
+        <p className="flex items-center gap-2 break-all text-meta text-amber-400">
           <span className="min-w-0 flex-1">{error}</span>
           <button
             type="button"
@@ -58,12 +58,12 @@ export function PluginSettings() {
       )}
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-fg-muted">已安装 {plugins.length} 个插件</p>
+        <p className="text-body-sm text-fg-muted">已安装 {plugins.length} 个插件</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => void handleImport()}
-            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
           >
             <Upload size={12} />
             导入插件
@@ -80,14 +80,14 @@ export function PluginSettings() {
         </div>
       </div>
 
-      <p className="rounded-md border border-border bg-surface px-3 py-2 text-[11px] leading-relaxed text-fg-muted">
+      <p className="rounded-md border border-border bg-surface px-3 py-2 text-meta leading-relaxed text-fg-muted">
         插件以应用自身的权限运行，只导入确认过来源的文件。
       </p>
 
       {message && (
         <p
           className={cn(
-            'rounded-md border px-3 py-2 text-xs leading-relaxed',
+            'rounded-md border px-3 py-2 text-body-sm leading-relaxed',
             message.kind === 'error'
               ? 'border-red-500/40 bg-red-500/10 text-red-400'
               : 'border-border bg-surface text-fg-muted'
@@ -100,8 +100,8 @@ export function PluginSettings() {
       {plugins.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border py-10 text-center">
           <Puzzle size={18} className="text-fg-muted" />
-          <p className="text-sm">{loading ? '正在读取插件…' : '还没有插件'}</p>
-          <p className="max-w-[320px] text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">{loading ? '正在读取插件…' : '还没有插件'}</p>
+          <p className="max-w-[320px] text-body-sm leading-relaxed text-fg-muted">
             单个 .js 文件，导出 activate(api)。
           </p>
         </div>
@@ -133,19 +133,19 @@ function PluginCard({ plugin, onToggle, onReveal, onRemove }: PluginCardProps) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm">{plugin.name}</span>
+            <span className="truncate text-body">{plugin.name}</span>
             {plugin.builtin && (
-              <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">
+              <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
                 内置
               </span>
             )}
             {plugin.version && (
-              <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">
+              <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
                 v{plugin.version}
               </span>
             )}
           </div>
-          <p className="mt-0.5 truncate text-xs text-fg-muted" title={plugin.path}>
+          <p className="mt-0.5 truncate text-body-sm text-fg-muted" title={plugin.path}>
             {plugin.path}
           </p>
         </div>
@@ -193,11 +193,11 @@ function PluginCard({ plugin, onToggle, onReveal, onRemove }: PluginCardProps) {
       </div>
 
       {plugin.description && (
-        <p className="mt-2 text-xs leading-relaxed text-fg-muted">{plugin.description}</p>
+        <p className="mt-2 text-body-sm leading-relaxed text-fg-muted">{plugin.description}</p>
       )}
 
       {plugin.error && (
-        <p className="mt-2 text-xs leading-relaxed text-red-400">加载失败：{plugin.error}</p>
+        <p className="mt-2 text-body-sm leading-relaxed text-red-400">加载失败：{plugin.error}</p>
       )}
 
       {plugin.enabled && (plugin.tools.length > 0 || plugin.commands.length > 0) && (
@@ -206,7 +206,7 @@ function PluginCard({ plugin, onToggle, onReveal, onRemove }: PluginCardProps) {
             <span
               key={tool.name}
               title={`${tool.kind} · ${tool.description}`}
-              className="rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted"
+              className="rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted"
             >
               工具 {tool.name} · {tool.kind}
             </span>
@@ -215,7 +215,7 @@ function PluginCard({ plugin, onToggle, onReveal, onRemove }: PluginCardProps) {
             <span
               key={command.name}
               title={command.description}
-              className="rounded border border-border px-1.5 py-0.5 text-[11px] text-fg-muted"
+              className="rounded border border-border px-1.5 py-0.5 text-meta text-fg-muted"
             >
               /{command.name}
             </span>
@@ -224,7 +224,7 @@ function PluginCard({ plugin, onToggle, onReveal, onRemove }: PluginCardProps) {
       )}
 
       {plugin.logs.length > 0 && (
-        <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-[11px] leading-relaxed text-fg-muted">
+        <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-overlay p-2 text-meta leading-relaxed text-fg-muted">
           {plugin.logs.join('\n')}
         </pre>
       )}

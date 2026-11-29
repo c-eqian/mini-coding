@@ -38,12 +38,19 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
   dim: 0.35
 }
 
+/** 界面字号档位；只影响文字大小，间距与控件尺寸保持不变 */
+export const FONT_SIZES = ['default', 'medium', 'large'] as const
+
+export type FontSize = (typeof FONT_SIZES)[number]
+
 /** 外观设置：当前主题 + 背景图 + 对话展示开关 */
 export const appearanceSettingsSchema = z.object({
   themeId: z.string().min(1),
   background: backgroundSettingsSchema,
   /** 对话里是否显示模型的思考过程；默认不显示，需要时在设置里打开 */
-  showReasoning: z.boolean().default(false)
+  showReasoning: z.boolean().default(false),
+  /** 界面字号；默认档保持原有尺寸 */
+  fontSize: z.enum(FONT_SIZES).default('default')
 })
 
 export type AppearanceSettings = z.infer<typeof appearanceSettingsSchema>

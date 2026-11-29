@@ -35,7 +35,7 @@ export function ModelSettings() {
   }
 
   if (presets.length === 0) {
-    return <p className="text-xs text-fg-muted">{loading ? '正在读取供应商信息…' : '未能加载供应商信息'}</p>
+    return <p className="text-body-sm text-fg-muted">{loading ? '正在读取供应商信息…' : '未能加载供应商信息'}</p>
   }
 
   if (formVisible) {
@@ -45,7 +45,7 @@ export function ModelSettings() {
   return (
     <div className="space-y-3">
       {error && (
-        <p className="flex items-center gap-2 break-all text-[11px] text-amber-400">
+        <p className="flex items-center gap-2 break-all text-meta text-amber-400">
           <span className="min-w-0 flex-1">{error}</span>
           <button
             type="button"
@@ -58,11 +58,11 @@ export function ModelSettings() {
       )}
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-fg-muted">已配置 {configs.length} 个模型</p>
+        <p className="text-body-sm text-fg-muted">已配置 {configs.length} 个模型</p>
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+          className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
         >
           <Plus size={13} />
           新增模型
@@ -72,8 +72,8 @@ export function ModelSettings() {
       {configs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border py-10 text-center">
           <Cpu size={18} className="text-fg-muted" />
-          <p className="text-sm">还没有配置模型</p>
-          <p className="max-w-[280px] text-xs leading-relaxed text-fg-muted">
+          <p className="text-body">还没有配置模型</p>
+          <p className="max-w-[280px] text-body-sm leading-relaxed text-fg-muted">
             添加后可在对话里选择，并先测试连通性。
           </p>
         </div>
@@ -106,8 +106,8 @@ function ModelCard({ config, presets, onEdit, onRemove }: ModelCardProps) {
     <div className="rounded-card border border-border bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{config.label}</p>
-          <p className="mt-0.5 truncate text-xs text-fg-muted">
+          <p className="truncate text-body font-medium">{config.label}</p>
+          <p className="mt-0.5 truncate text-body-sm text-fg-muted">
             {providerLabel} · 默认 {config.model}
           </p>
         </div>
@@ -134,12 +134,12 @@ function ModelCard({ config, presets, onEdit, onRemove }: ModelCardProps) {
         </div>
       </div>
 
-      <p className="mt-2 truncate text-xs text-fg-muted">{config.baseUrl}</p>
+      <p className="mt-2 truncate text-body-sm text-fg-muted">{config.baseUrl}</p>
 
       <div className="mt-2 flex items-center gap-1.5">
         <span
           className={cn(
-            'inline-block rounded px-1.5 py-0.5 text-[11px]',
+            'inline-block rounded px-1.5 py-0.5 text-meta',
             config.hasApiKey
               ? 'bg-emerald-500/10 text-emerald-400'
               : 'bg-surface-hover text-fg-muted'
@@ -147,7 +147,7 @@ function ModelCard({ config, presets, onEdit, onRemove }: ModelCardProps) {
         >
           {config.hasApiKey ? '已配置密钥' : '未配置密钥'}
         </span>
-        <span className="inline-block rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">
+        <span className="inline-block rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
           {config.models.length} 个模型
         </span>
       </div>

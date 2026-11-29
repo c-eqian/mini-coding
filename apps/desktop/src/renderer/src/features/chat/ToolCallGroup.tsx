@@ -117,7 +117,7 @@ export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroup
         aria-expanded={open}
         aria-label={open ? '收起本轮过程' : '展开本轮过程'}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
       >
         <ChevronRight
           size={12}

@@ -70,7 +70,7 @@ function QuickInput() {
     <div className="flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface-raised">
       {/* 无边框窗口靠这条拖动；输入区在下面，不受影响 */}
       <div
-        className="flex h-7 shrink-0 items-center justify-between px-3 text-[11px] text-fg-muted"
+        className="flex h-7 shrink-0 items-center justify-between px-3 text-meta text-fg-muted"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         <span>快速输入 · 发给当前会话</span>
@@ -94,7 +94,7 @@ function QuickInput() {
               void submit()
             }
           }}
-          className="min-h-0 flex-1 resize-none rounded-md border border-border bg-overlay px-2 py-1.5 text-sm text-fg outline-none transition-colors focus:border-primary"
+          className="min-h-0 flex-1 resize-none rounded-md border border-border bg-overlay px-2 py-1.5 text-body text-fg outline-none transition-colors focus:border-primary"
         />
 
         <button
@@ -108,7 +108,7 @@ function QuickInput() {
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 px-3 pb-2 text-[11px] text-fg-muted">
+      <div className="flex shrink-0 items-center gap-1 px-3 pb-2 text-meta text-fg-muted">
         <CornerDownLeft size={11} />
         Enter 发送 · Shift + Enter 换行
       </div>

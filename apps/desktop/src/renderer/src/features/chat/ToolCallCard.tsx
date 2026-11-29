@@ -55,7 +55,7 @@ export function ToolCallCard({ name, args, status, output, active = false }: Too
         title={name}
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-center gap-2 px-2.5 py-2 text-xs transition-colors hover:bg-surface-hover"
+        className="flex w-full items-center gap-2 px-2.5 py-2 text-body-sm transition-colors hover:bg-surface-hover"
       >
         <ChevronRight
           size={12}

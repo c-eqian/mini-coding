@@ -418,7 +418,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     <div className="shrink-0 px-4 pb-4">
       <div className="relative mx-auto max-w-3xl">
         {notice && (
-          <p className="mb-2 truncate rounded-md border border-border bg-overlay px-2 py-1 text-[11px] text-fg-muted">
+          <p className="mb-2 truncate rounded-md border border-border bg-overlay px-2 py-1 text-meta text-fg-muted">
             {notice}
           </p>
         )}
@@ -451,7 +451,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
               {selectedSkills.map((skill) => (
                 <span
                   key={skill.id}
-                  className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] text-fg-muted"
+                  className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-meta text-fg-muted"
                 >
                   <Sparkles size={11} />
                   {skill.name}
@@ -481,7 +481,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
             }}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-fg-muted disabled:cursor-not-allowed"
+            className="w-full resize-none bg-transparent text-body outline-none placeholder:text-fg-muted disabled:cursor-not-allowed"
           />
 
           <div className="mt-2 flex items-center justify-between gap-2">

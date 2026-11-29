@@ -31,7 +31,7 @@ export function CopyButton({ text, label = '复制', copiedLabel = '已复制', 
       title={label}
       onClick={copy}
       className={cn(
-        'flex items-center gap-1 rounded-md border border-border bg-overlay px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:text-fg',
+        'flex items-center gap-1 rounded-md border border-border bg-overlay px-1.5 py-0.5 text-meta text-fg-muted transition-colors hover:text-fg',
         className
       )}
     >

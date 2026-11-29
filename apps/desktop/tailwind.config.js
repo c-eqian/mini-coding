@@ -20,6 +20,13 @@ module.exports = {
       },
       borderRadius: {
         card: '12px'
+      },
+      // 界面字号走 CSS 变量，与 rem 间距解耦；改档位只影响文字
+      fontSize: {
+        meta: 'var(--font-meta)',
+        'body-sm': 'var(--font-body-sm)',
+        body: 'var(--font-body)',
+        title: 'var(--font-title)'
       }
     }
   },

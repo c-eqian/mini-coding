@@ -88,11 +88,13 @@ export function SettingsPanel() {
         transition={{ duration: 0.16, ease: 'easeOut' }}
         className={cn(
           'relative z-10 flex min-h-0 flex-col overflow-hidden rounded-card border border-border bg-overlay shadow-2xl',
-          fullscreen ? 'h-full w-full' : 'h-[560px] max-h-full w-[860px] max-w-full'
+          // 默认占窗口的 70%。用 vw/vh 而不是 %：
+          // 外层有 p-8 内边距，百分比会连它一起算，结果比 70% 小一圈。
+          fullscreen ? 'h-full w-full' : 'h-[70vh] w-[70vw] max-h-full max-w-full'
         )}
       >
         <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4">
-          <span className="text-sm font-medium">设置</span>
+          <span className="text-body font-medium">设置</span>
 
           <div className="flex items-center gap-1">
             <button
@@ -132,7 +134,7 @@ export function SettingsPanel() {
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
+                  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-body-sm transition-colors',
                   activeTab === tab.id
                     ? 'bg-surface-hover text-fg'
                     : 'text-fg-muted hover:bg-surface-hover/60 hover:text-fg'

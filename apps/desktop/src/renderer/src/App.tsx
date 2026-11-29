@@ -15,12 +15,18 @@ export function App() {
   const themes = useAppearanceStore((state) => state.themes)
   const themeId = useAppearanceStore((state) => state.themeId)
   const hasBackground = useAppearanceStore((state) => state.backgroundDataUrl !== null)
+  const fontSize = useAppearanceStore((state) => state.fontSize)
 
   useAppShortcuts()
 
   useEffect(() => {
     void loadAppearance()
   }, [loadAppearance])
+
+  // 字号档位挂在 html 上，CSS 变量据此取值；与颜色令牌分开，改字号不必重算主题
+  useEffect(() => {
+    document.documentElement.dataset.fontSize = fontSize
+  }, [fontSize])
 
   // 主题列表还没读回来时先用内置的第一项兜底，避免首帧没有配色
   const theme = themes.find((item) => item.id === themeId) ?? BUILTIN_THEMES[0]

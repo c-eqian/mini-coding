@@ -9,7 +9,7 @@ interface PanelHeaderProps {
 export function PanelHeader({ title, children }: PanelHeaderProps) {
   return (
     <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-      <span className="text-xs font-medium tracking-wide text-fg-muted">{title}</span>
+      <span className="text-body-sm font-medium tracking-wide text-fg-muted">{title}</span>
       {children}
     </div>
   )

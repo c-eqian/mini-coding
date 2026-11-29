@@ -86,9 +86,9 @@ export function UpdateDialog() {
           <div className="min-w-0 flex-1">
             {state.status === 'available' && (
               <>
-                <p className="text-sm font-medium">发现新版本 {state.version}</p>
+                <p className="text-body font-medium">发现新版本 {state.version}</p>
                 {state.notes && (
-                  <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border/60 bg-surface/60 px-2.5 py-2 text-[11px] leading-relaxed text-fg-muted">
+                  <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border/60 bg-surface/60 px-2.5 py-2 text-meta leading-relaxed text-fg-muted">
                     {state.notes}
                   </p>
                 )}
@@ -97,19 +97,19 @@ export function UpdateDialog() {
 
             {state.status === 'downloading' && (
               <>
-                <p className="text-sm font-medium">正在下载新版本</p>
+                <p className="text-body font-medium">正在下载新版本</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
                   <div
                     className="h-full rounded-full bg-primary transition-all"
                     style={{ width: `${state.percent}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-[11px] text-fg-muted">{state.percent}%</p>
+                <p className="mt-1.5 text-meta text-fg-muted">{state.percent}%</p>
               </>
             )}
 
             {state.status === 'ready' && (
-              <p className="text-sm font-medium">新版本 {state.version} 已准备好</p>
+              <p className="text-body font-medium">新版本 {state.version} 已准备好</p>
             )}
           </div>
 
@@ -129,7 +129,7 @@ export function UpdateDialog() {
               <button
                 type="button"
                 onClick={deferDownload}
-                className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                className="rounded-md border border-border px-2.5 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
               >
                 暂不
               </button>
@@ -139,7 +139,7 @@ export function UpdateDialog() {
                   setDismissedAvailable(true)
                   void window.api.update.download()
                 }}
-                className="rounded-md bg-primary px-2.5 py-1 text-xs text-primary-fg transition-opacity hover:opacity-90"
+                className="rounded-md bg-primary px-2.5 py-1 text-body-sm text-primary-fg transition-opacity hover:opacity-90"
               >
                 下载并安装
               </button>
@@ -150,7 +150,7 @@ export function UpdateDialog() {
             <button
               type="button"
               onClick={hideWhileDownloading}
-              className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+              className="rounded-md border border-border px-2.5 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
             >
               后台下载
             </button>
@@ -161,7 +161,7 @@ export function UpdateDialog() {
               <button
                 type="button"
                 onClick={() => setDismissedReady(true)}
-                className="rounded-md border border-border px-2.5 py-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+                className="rounded-md border border-border px-2.5 py-1 text-body-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
               >
                 稍后
               </button>
@@ -169,7 +169,7 @@ export function UpdateDialog() {
                 type="button"
                 onClick={() => void window.api.update.install()}
                 className={cn(
-                  'rounded-md bg-primary px-2.5 py-1 text-xs text-primary-fg transition-opacity hover:opacity-90'
+                  'rounded-md bg-primary px-2.5 py-1 text-body-sm text-primary-fg transition-opacity hover:opacity-90'
                 )}
               >
                 立即重启并安装

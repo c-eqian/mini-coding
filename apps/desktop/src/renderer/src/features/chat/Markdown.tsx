@@ -79,7 +79,7 @@ function CodeBlock({
             aria-label="预览这段 HTML"
             title="预览这段 HTML"
             onClick={previewHtml}
-            className="flex items-center gap-1 rounded-md border border-border bg-overlay px-1.5 py-0.5 text-[11px] text-fg-muted transition-colors hover:text-fg"
+            className="flex items-center gap-1 rounded-md border border-border bg-overlay px-1.5 py-0.5 text-meta text-fg-muted transition-colors hover:text-fg"
           >
             <Eye size={11} />
             预览
