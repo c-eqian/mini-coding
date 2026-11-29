@@ -25,25 +25,25 @@
      * 字号三档。刻意用 px 而不是 rem：Tailwind 的间距、圆角、宽度都基于 rem，
      * 若改 html 的基准字号，这些尺寸会跟着一起放大，那就不是「只放大文字」了。
      */
-    --font-meta: 11px;
-    --font-body-sm: 12px;
-    --font-body: 14px;
-    --font-title: 14px;
+    --font-meta: 12px;
+    --font-body-sm: 13px;
+    --font-body: 15px;
+    --font-title: 15px;
   }
 
   /* 由 App 根据外观设置写到 html 上，与 data-theme 同一套做法 */
   [data-font-size='medium'] {
-    --font-meta: 12px;
-    --font-body-sm: 13px;
-    --font-body: 16px;
-    --font-title: 16px;
+    --font-meta: 13px;
+    --font-body-sm: 14px;
+    --font-body: 17px;
+    --font-title: 17px;
   }
 
   [data-font-size='large'] {
-    --font-meta: 13px;
-    --font-body-sm: 14px;
-    --font-body: 18px;
-    --font-title: 18px;
+    --font-meta: 14px;
+    --font-body-sm: 15px;
+    --font-body: 19px;
+    --font-title: 19px;
   }
 
   html,
@@ -54,9 +54,16 @@
 
   body {
     margin: 0;
+    /*
+     * 中文字体前置：中英文都落在同一套字体上。
+     * 若把 Segoe UI 放前面，Windows 上英文走 Segoe UI、中文才落到雅黑，
+     * 同一行会混用两种字形，观感割裂。
+     * 苹方是 macOS 专有，Windows 上落到微软雅黑；两者都是黑体。
+     * 代码块不受影响：pre / code 仍由浏览器默认的等宽字体渲染。
+     */
     font-family:
-      -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-      'Microsoft YaHei', sans-serif;
+      'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     font-size: var(--font-body);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -153,21 +160,21 @@
 
   /* 行内代码；代码块内的 code 由下面的规则接管 */
   .markdown-body code:not(pre code) {
-    @apply rounded bg-surface-hover px-1 py-0.5 text-[0.85em];
+    @apply rounded bg-surface-hover px-1 py-0.5 font-mono text-[0.85em];
   }
 
   /* 代码块统一用深色底，配合 highlight.js 的 github-dark 主题 */
   .markdown-body pre {
-    @apply my-2 overflow-x-auto rounded-lg border border-border bg-[#0d1117] p-3 text-meta;
+    @apply my-2 overflow-x-auto rounded-lg border border-border bg-[#0d1117] p-3 font-mono text-body-sm;
   }
 
   .markdown-body pre code,
   .markdown-body pre code.hljs {
-    @apply bg-transparent p-0 text-meta;
+    @apply bg-transparent p-0 font-mono text-body-sm;
   }
 
   .markdown-body table {
-    @apply my-2 w-full border-collapse text-meta;
+    @apply my-2 w-full border-collapse text-body-sm;
   }
 
   .markdown-body th,
@@ -181,6 +188,23 @@
 
   .markdown-body img {
     @apply my-2 max-w-full rounded;
+  }
+
+  /*
+   * 用户消息气泡：底色是主色、文字是反色。
+   * 这里把正文里会出现的链接与行内代码调成在当前底色上也看得清的样子，
+   * 否则默认的 text-primary / 浅底代码块会糊在一起。
+   */
+  .markdown-in-bubble a {
+    @apply text-primary-fg underline underline-offset-2;
+  }
+
+  .markdown-in-bubble code:not(pre code) {
+    @apply bg-black/20 text-primary-fg;
+  }
+
+  .markdown-in-bubble pre {
+    @apply border-black/20;
   }
 }
 

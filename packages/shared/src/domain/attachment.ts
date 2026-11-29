@@ -47,6 +47,13 @@ export const attachmentSaveBytesInputSchema = z.object({
 
 export type AttachmentSaveBytesInput = z.infer<typeof attachmentSaveBytesInputSchema>
 
+/** 把附件引用换成可直接显示的地址；读不到时返回 null */
+export const attachmentReadInputSchema = z.object({
+  ref: z.string().min(1)
+})
+
+export type AttachmentReadInput = z.infer<typeof attachmentReadInputSchema>
+
 export function isImagePath(path: string): boolean {
   const lower = path.toLowerCase()
   return Object.keys(IMAGE_MEDIA_TYPES).some((extension) => lower.endsWith(extension))

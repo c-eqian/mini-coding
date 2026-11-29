@@ -553,7 +553,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
         onClose={() => setPreviewImage(null)}
       />
 
-      <div className="relative mx-auto max-w-3xl">
+      <div className="relative mx-auto max-w-4xl">
         {notice && (
           <p className="mb-2 truncate rounded-md border border-border bg-overlay px-2 py-1 text-meta text-fg-muted">
             {notice}

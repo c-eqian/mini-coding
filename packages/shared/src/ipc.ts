@@ -14,6 +14,7 @@ import type {
   WebToolsSetting,
   AttachmentSaveInput,
   AttachmentSaveBytesInput,
+  AttachmentReadInput,
   AttachmentSaveResult,
   McpSettings,
   McpServerStatus,
@@ -178,6 +179,8 @@ export const IpcChannels = {
   attachmentSave: 'attachment:save',
   // 从剪贴板等内存来源存图片
   attachmentSaveBytes: 'attachment:save-bytes',
+  // 把消息里的附件引用换成可显示的地址
+  attachmentRead: 'attachment:read',
 
   // MCP 服务器
   mcpGet: 'mcp:get',
@@ -313,6 +316,8 @@ export interface IpcInvokeContract {
   [IpcChannels.webSave]: { req: WebToolsSetting; res: WebToolsSetting }
   [IpcChannels.attachmentSave]: { req: AttachmentSaveInput; res: AttachmentSaveResult }
   [IpcChannels.attachmentSaveBytes]: { req: AttachmentSaveBytesInput; res: AttachmentSaveResult }
+  // 读不到时返回 null（文件被删、不是图片、路径越界都归到这一类）
+  [IpcChannels.attachmentRead]: { req: AttachmentReadInput; res: string | null }
   [IpcChannels.mcpGet]: { req: undefined; res: McpSettings }
   [IpcChannels.mcpSave]: { req: McpSettings; res: McpServerStatus[] }
   [IpcChannels.mcpReload]: { req: undefined; res: McpServerStatus[] }

@@ -1,6 +1,7 @@
 import {
   agentAbortInputSchema,
   agentRunInputSchema,
+  attachmentReadInputSchema,
   attachmentSaveBytesInputSchema,
   attachmentSaveInputSchema,
   choiceRespondInputSchema,
@@ -12,7 +13,7 @@ import {
   webToolsSettingSchema
 } from '@mini-coding/shared'
 import { abortAgentRun, startAgentRun } from '../services/agentService'
-import { saveAttachment, saveAttachmentBytes } from '../services/attachmentService'
+import { readAttachmentDataUrl, saveAttachment, saveAttachmentBytes } from '../services/attachmentService'
 import { getMcpSettings, reloadMcpServers, saveMcpSettings } from '../services/mcpService'
 import {
   getEditPreviewSetting,
@@ -93,6 +94,12 @@ export function registerAgentIpc(): void {
     const ref = await saveAttachmentBytes(input.sessionId, input.bytes, input.mimeType)
 
     return { ref, markdown: `![图片](${ref})` }
+  })
+
+  // 消息里的图片引用转成可显示的地址；读不到就给 null，界面按缺图处理
+  handle(IpcChannels.attachmentRead, async (request) => {
+    const input = attachmentReadInputSchema.parse(request)
+    return readAttachmentDataUrl(input.ref)
   })
 
   handle(IpcChannels.mcpGet, () => getMcpSettings())

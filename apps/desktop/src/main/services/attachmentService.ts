@@ -82,6 +82,18 @@ export async function readAttachment(
 }
 
 /**
+ * 把附件引用转成可直接喂给 <img> 的数据地址。
+ * 消息里存的是相对路径（attachments/…），渲染进程的基址在 out/renderer/ 下，
+ * 直接当 src 会 404，所以由主进程读出内容再编码。
+ */
+export async function readAttachmentDataUrl(ref: string): Promise<string | null> {
+  const image = await readAttachment(ref)
+  if (!image) return null
+
+  return `data:${image.mediaType};base64,${image.data}`
+}
+
+/**
  * 会话被删除时回收它的附件目录。
  * 目录可能从未创建过，删不掉也不算错。
  */

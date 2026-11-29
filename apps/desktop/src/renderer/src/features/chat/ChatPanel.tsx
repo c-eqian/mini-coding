@@ -32,6 +32,7 @@ export function ChatPanel() {
   const choice = useChatStore((state) => state.choice)
   const respondChoice = useChatStore((state) => state.respondChoice)
   const setPermissionMode = useChatStore((state) => state.setPermissionMode)
+  const permissionMode = useChatStore((state) => state.permissionMode)
   const loading = useChatStore((state) => state.loading)
   const modelConfigId = useChatStore((state) => state.modelConfigId)
   const initChat = useChatStore((state) => state.init)
@@ -95,16 +96,22 @@ export function ChatPanel() {
         onRestore={() => void restore()}
         choice={choice}
         onRespondChoice={(index) => void respondChoice(index)}
-        onStartPlan={(plan) => {
-          // 从「看方案」过渡到「动手改」：先切回请求审批，再把这份方案交给模型执行
-          void setPermissionMode('ask')
-          void sendPrompt(`按下面的方案开始实施：\n\n${plan}`, [])
-        }}
+        onStartPlan={
+          // 只有还停在计划模式时才给入口：已经切走（或早就实施过）的会话，
+          // 历史计划卡不该再显示「开始实施」
+          permissionMode === 'plan'
+            ? (plan) => {
+                // 从「看方案」过渡到「动手改」：先切回请求审批，再把这份方案交给模型执行
+                void setPermissionMode('ask')
+                void sendPrompt(`按下面的方案开始实施：\n\n${plan}`, [])
+              }
+            : undefined
+        }
       />
 
       <div className="shrink-0 space-y-2 px-4 pb-2">
         {draft?.error && (
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-4xl">
             <ErrorBanner
               message={draft.error}
               onRetry={() => void retry()}
@@ -114,7 +121,7 @@ export function ChatPanel() {
         )}
 
         {notice && (
-          <div className="mx-auto flex max-w-3xl items-start gap-2 rounded-card border border-border bg-surface-raised px-3 py-2 text-body-sm text-fg-muted">
+          <div className="mx-auto flex max-w-4xl items-start gap-2 rounded-card border border-border bg-surface-raised px-3 py-2 text-body-sm text-fg-muted">
             <Info size={14} className="mt-0.5 shrink-0" />
             <span className="min-w-0 flex-1">{notice}</span>
             <button
@@ -129,7 +136,7 @@ export function ChatPanel() {
         )}
 
         {permission && (
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-4xl">
             <PermissionPrompt
               request={permission}
               onRespond={(decision, options) => void respondPermission(decision, options)}

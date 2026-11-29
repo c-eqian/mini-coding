@@ -78,8 +78,13 @@ export function MessageItem({
           </button>
         )}
 
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
-          {message.content}
+        {/*
+          走 Markdown 而不是纯文本：粘贴的图片以 ![图片](attachments/…) 存在正文里，
+          直接输出字符就只是一串路径。纯文字消息的换行由 markdown-body 的
+          whitespace-pre-wrap 保留。
+        */}
+        <div className="max-w-[85%] break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
+          <Markdown content={message.content} inBubble />
         </div>
 
         {confirming && checkpoint && (

@@ -21,8 +21,8 @@ interface MessageListProps {
   /** 计划模式下等用户挑方案 */
   choice: ChoiceRequest | null
   onRespondChoice: (index: number | null) => void
-  /** 方案卡上的「开始实施」 */
-  onStartPlan: (plan: string) => void
+  /** 方案卡上的「开始实施」；不传表示当前不该给这个入口 */
+  onStartPlan?: (plan: string) => void
 }
 
 /** 渲染行：普通消息，或一组「只带工具调用」的助手消息 */
@@ -148,6 +148,16 @@ export function MessageList({
     return list
   }, [visible, toolResults, toolProgress])
 
+  // 只有「最近一条计划」才值得给「开始实施」入口：
+  // planMode 是永久写进消息里的，不筛的话每张历史计划卡都会挂一个按钮
+  const lastPlanId = useMemo(() => {
+    for (let index = visible.length - 1; index >= 0; index -= 1) {
+      const message = visible[index]
+      if (message.role === 'assistant' && message.planMode && message.content) return message.id
+    }
+    return null
+  }, [visible])
+
   // 只有「当前这一轮」的操作组跟随生成状态：生成中展开，结束后收起
   const streaming = draft !== null
   const lastOpsKey = rows.reduce<string | null>(
@@ -173,7 +183,7 @@ export function MessageList({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <div className="mx-auto flex max-w-4xl flex-col gap-4">
         {rows.map((row) =>
           row.kind === 'message' ? (
             <MessageItem
@@ -183,7 +193,7 @@ export function MessageList({
               toolProgress={toolProgress}
               hideReasoning={row.hideReasoning}
               changes={row.changes}
-              onStartPlan={onStartPlan}
+              onStartPlan={row.message.id === lastPlanId ? onStartPlan : undefined}
               // 还没落库的占位消息没有真实 id，回退无从下手
               onRewind={row.message.id.startsWith(LOCAL_MESSAGE_PREFIX) ? undefined : onRewind}
             />

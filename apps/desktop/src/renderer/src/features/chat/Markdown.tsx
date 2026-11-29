@@ -3,9 +3,12 @@ import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import { Eye } from 'lucide-react'
+import { ATTACHMENT_PREFIX } from '@mini-coding/shared'
+import { cn } from '@renderer/lib/cn'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
 import { useChatStore } from '@renderer/stores/chat'
 import { usePreviewStore } from '@renderer/stores/preview'
+import { AttachmentImage } from './AttachmentImage'
 
 /** 能从代码块直接渲染成页面的语言 */
 const HTML_LANGUAGES = new Set(['html', 'htm', 'xhtml'])
@@ -98,18 +101,38 @@ interface MarkdownProps {
   compact?: boolean
   /** 是否允许 HTML 代码块直接预览；在预览区里渲染 markdown 时关掉，免得把自己顶掉 */
   allowHtmlPreview?: boolean
+  /** 用户消息气泡：底色是主色，链接与行内代码要换成反色才看得清 */
+  inBubble?: boolean
 }
 
 /** 消息正文的 Markdown 渲染，关闭原始 HTML 以避免注入 */
-export function Markdown({ content, compact = false, allowHtmlPreview = true }: MarkdownProps) {
+export function Markdown({
+  content,
+  compact = false,
+  allowHtmlPreview = true,
+  inBubble = false
+}: MarkdownProps) {
   return (
-    <div className={compact ? 'markdown-body markdown-compact' : 'markdown-body'}>
+    <div
+      className={cn(
+        'markdown-body',
+        compact && 'markdown-compact',
+        inBubble && 'markdown-in-bubble'
+      )}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
           // 链接交给系统浏览器打开，不在应用内跳转
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+          // 附件图片是相对引用，交给主进程读成数据地址再显示
+          img: ({ node: _node, src, alt }) =>
+            typeof src === 'string' && src.startsWith(ATTACHMENT_PREFIX) ? (
+              <AttachmentImage reference={src} alt={alt ?? ''} />
+            ) : (
+              <img src={src} alt={alt ?? ''} />
+            ),
           pre: allowHtmlPreview
             ? CodeBlock
             : ({ node: _node, ...props }: ComponentPropsWithoutRef<'pre'> & { node?: unknown }) => (

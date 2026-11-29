@@ -178,7 +178,9 @@ const api = {
     save: (input: { sessionId: string; path: string }) => invoke(IpcChannels.attachmentSave, input),
     /** 粘贴来源：图片在内存里，没有文件路径 */
     saveBytes: (input: AttachmentSaveBytesInput) =>
-      invoke(IpcChannels.attachmentSaveBytes, input)
+      invoke(IpcChannels.attachmentSaveBytes, input),
+    /** 把消息里的附件引用换成可显示的地址；读不到时为 null */
+    read: (ref: string) => invoke(IpcChannels.attachmentRead, { ref })
   },
 
   mcp: {

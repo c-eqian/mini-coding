@@ -27,6 +27,23 @@ module.exports = {
         'body-sm': 'var(--font-body-sm)',
         body: 'var(--font-body)',
         title: 'var(--font-title)'
+      },
+      /*
+       * 等宽字体保留等宽拉丁字形，但把中文回退换成黑体。
+       * 默认栈在 Windows 上会让代码里的中文落到宋体（NSimSun），和正文的黑体割裂。
+       */
+      fontFamily: {
+        mono: [
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Consolas',
+          "'Liberation Mono'",
+          "'Courier New'",
+          "'Microsoft YaHei'",
+          "'PingFang SC'",
+          'monospace'
+        ]
       }
     }
   },
