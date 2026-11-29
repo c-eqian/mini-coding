@@ -6,6 +6,7 @@ import {
   type AgentStreamEvent,
   type AppendMessageInput,
   type AppearanceSettings,
+  type AttachmentSaveBytesInput,
   type CreateProjectInput,
   type CreateSessionInput,
   type CompactionSettings,
@@ -174,7 +175,10 @@ const api = {
 
   attachment: {
     /** 把选中的图片存进附件目录，返回可直接插进输入框的 markdown */
-    save: (input: { sessionId: string; path: string }) => invoke(IpcChannels.attachmentSave, input)
+    save: (input: { sessionId: string; path: string }) => invoke(IpcChannels.attachmentSave, input),
+    /** 粘贴来源：图片在内存里，没有文件路径 */
+    saveBytes: (input: AttachmentSaveBytesInput) =>
+      invoke(IpcChannels.attachmentSaveBytes, input)
   },
 
   mcp: {

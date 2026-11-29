@@ -2,11 +2,30 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { app } from 'electron'
-import { ATTACHMENT_PREFIX, IMAGE_MEDIA_TYPES } from '@mini-coding/shared'
+import {
+  ATTACHMENT_PREFIX,
+  EXTENSION_BY_MIME,
+  IMAGE_MEDIA_TYPES,
+  MAX_ATTACHMENT_BYTES
+} from '@mini-coding/shared'
 
 /** 附件统一放在 userData 下，跟着应用数据走 */
 function attachmentRoot(): string {
   return join(app.getPath('userData'), 'attachments')
+}
+
+/**
+ * 按内容哈希落盘，返回消息里的引用。
+ * 选文件与粘贴两条入口共用它——内容相同即同一路径，天然去重。
+ */
+async function persistImage(sessionId: string, bytes: Buffer, extension: string): Promise<string> {
+  const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}${extension}`
+  const directory = join(attachmentRoot(), sessionId)
+
+  await mkdir(directory, { recursive: true })
+  await writeFile(join(directory, name), bytes)
+
+  return `${ATTACHMENT_PREFIX}${sessionId}/${name}`
 }
 
 /**
@@ -19,14 +38,27 @@ export async function saveAttachment(sessionId: string, sourcePath: string): Pro
     throw new Error('只支持 png / jpg / jpeg / webp / gif 图片')
   }
 
-  const bytes = await readFile(sourcePath)
-  const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}${extension}`
-  const directory = join(attachmentRoot(), sessionId)
+  return persistImage(sessionId, await readFile(sourcePath), extension)
+}
 
-  await mkdir(directory, { recursive: true })
-  await writeFile(join(directory, name), bytes)
+/**
+ * 从内存字节保存图片（粘贴来源）。
+ * 剪贴板里的图没有文件路径，只能由渲染进程把 bitmap 传过来。
+ */
+export async function saveAttachmentBytes(
+  sessionId: string,
+  bytes: Uint8Array,
+  mimeType: string
+): Promise<string> {
+  const extension = EXTENSION_BY_MIME[mimeType]
+  if (!extension) throw new Error('只支持 png / jpg / jpeg / webp / gif 图片')
 
-  return `${ATTACHMENT_PREFIX}${sessionId}/${name}`
+  if (bytes.byteLength === 0) throw new Error('图片内容为空')
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+    throw new Error(`图片超过 ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)}MB 上限`)
+  }
+
+  return persistImage(sessionId, Buffer.from(bytes), extension)
 }
 
 /**

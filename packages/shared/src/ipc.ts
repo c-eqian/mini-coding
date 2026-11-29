@@ -13,6 +13,7 @@ import type {
   EditPreviewSetting,
   WebToolsSetting,
   AttachmentSaveInput,
+  AttachmentSaveBytesInput,
   AttachmentSaveResult,
   McpSettings,
   McpServerStatus,
@@ -175,6 +176,8 @@ export const IpcChannels = {
 
   // 图片附件
   attachmentSave: 'attachment:save',
+  // 从剪贴板等内存来源存图片
+  attachmentSaveBytes: 'attachment:save-bytes',
 
   // MCP 服务器
   mcpGet: 'mcp:get',
@@ -309,6 +312,7 @@ export interface IpcInvokeContract {
   [IpcChannels.webGet]: { req: undefined; res: WebToolsSetting }
   [IpcChannels.webSave]: { req: WebToolsSetting; res: WebToolsSetting }
   [IpcChannels.attachmentSave]: { req: AttachmentSaveInput; res: AttachmentSaveResult }
+  [IpcChannels.attachmentSaveBytes]: { req: AttachmentSaveBytesInput; res: AttachmentSaveResult }
   [IpcChannels.mcpGet]: { req: undefined; res: McpSettings }
   [IpcChannels.mcpSave]: { req: McpSettings; res: McpServerStatus[] }
   [IpcChannels.mcpReload]: { req: undefined; res: McpServerStatus[] }

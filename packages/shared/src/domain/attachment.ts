@@ -29,6 +29,24 @@ export const IMAGE_MEDIA_TYPES: Record<string, string> = {
   '.gif': 'image/gif'
 }
 
+/** 粘贴入口拿到的是 MIME，需要反查扩展名；由 IMAGE_MEDIA_TYPES 反转，避免两处维护 */
+export const EXTENSION_BY_MIME: Record<string, string> = Object.fromEntries(
+  Object.entries(IMAGE_MEDIA_TYPES).map(([extension, mime]) => [mime, extension])
+)
+
+/** 单张附件的体积上限：剪贴板里可能是一张很大的截图 */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+/** 从剪贴板等内存来源保存图片；bytes 走结构化克隆，不必转 base64 */
+export const attachmentSaveBytesInputSchema = z.object({
+  sessionId: z.string().min(1),
+  bytes: z.instanceof(Uint8Array),
+  /** 例如 image/png */
+  mimeType: z.string().min(1)
+})
+
+export type AttachmentSaveBytesInput = z.infer<typeof attachmentSaveBytesInputSchema>
+
 export function isImagePath(path: string): boolean {
   const lower = path.toLowerCase()
   return Object.keys(IMAGE_MEDIA_TYPES).some((extension) => lower.endsWith(extension))

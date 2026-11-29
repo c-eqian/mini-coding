@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent
+} from 'react'
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import type { WorkspaceFile } from '@mini-coding/shared'
 import { isImagePath } from '@mini-coding/shared'
+import { ImageLightbox } from '@renderer/components/ui/ImageLightbox'
 import { useChatStore } from '@renderer/stores/chat'
 import { useLayoutStore } from '@renderer/stores/layout'
 import { usePluginStore } from '@renderer/stores/plugin'
@@ -31,6 +40,21 @@ const NOTICE_DURATION_MS = 3200
 /** 文件搜索的防抖：连打时只在停顿后查一次索引 */
 const FILE_SEARCH_DEBOUNCE_MS = 80
 
+/**
+ * 待发送的图片。
+ * ref 用来生成消息里的 markdown；preview 直接喂给 <img>，粘贴时是 object URL。
+ */
+interface PendingImage {
+  ref: string
+  preview: string
+}
+
+/** 按会话保存的草稿：切走再回来输入内容与图片都还在 */
+interface Draft {
+  text: string
+  images: PendingImage[]
+}
+
 /** 输入区：Enter 发送，Shift + Enter 换行；以 / 开头时打开命令与技能面板 */
 export function Composer({ disabled, streaming, placeholder, onSend, onStop }: ComposerProps) {
   const sessionId = useChatStore((state) => state.sessionId)
@@ -38,6 +62,10 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   const setPermissionMode = useChatStore((state) => state.setPermissionMode)
 
   const [value, setValue] = useState('')
+  /** 待发送的图片；不写进输入框文本，避免一长串路径 */
+  const [images, setImages] = useState<PendingImage[]>([])
+  /** 正在放大预览的那张图；null 表示没打开 */
+  const [previewImage, setPreviewImage] = useState<PendingImage | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -46,13 +74,15 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  /** 按会话保存的草稿：切走再回来内容还在 */
-  const drafts = useRef(new Map<string, string>())
+  /** 按会话保存的草稿：切走再回来内容与图片还在 */
+  const drafts = useRef(new Map<string, Draft>())
   /** 开始翻历史之前输入框里的内容，翻回底部时还原它 */
   const draftBeforeHistory = useRef('')
   const previousSession = useRef<string | null>(null)
   const valueRef = useRef(value)
   valueRef.current = value
+  const imagesRef = useRef(images)
+  imagesRef.current = images
 
   const skills = useSkillStore((state) => state.skills)
   const selected = useSkillStore((state) => state.selected)
@@ -186,11 +216,29 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     const previous = previousSession.current
     if (previous === sessionId) return
 
-    if (previous) drafts.current.set(previous, valueRef.current)
-    setValue(sessionId ? (drafts.current.get(sessionId) ?? '') : '')
+    // 预览地址随草稿一起留着：切回来还要能看到缩略图，不能在此时释放
+    if (previous) {
+      drafts.current.set(previous, { text: valueRef.current, images: imagesRef.current })
+    }
+
+    const draft = sessionId ? drafts.current.get(sessionId) : null
+    setValue(draft?.text ?? '')
+    setImages(draft?.images ?? [])
+    setPreviewImage(null)
     historyRef.current = null
     previousSession.current = sessionId
   }, [sessionId])
+
+  // 只有组件卸载时才算彻底不要了；草稿清空时会单独释放
+  useEffect(
+    () => () => {
+      imagesRef.current.forEach((image) => URL.revokeObjectURL(image.preview))
+      drafts.current.forEach((draft) =>
+        draft.images.forEach((image) => URL.revokeObjectURL(image.preview))
+      )
+    },
+    []
+  )
 
   useEffect(() => {
     function focusComposer(): void {
@@ -233,7 +281,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     }
   }, [recallHistory])
 
-  const canSend = !disabled && !streaming && value.trim().length > 0
+  // 只有图片、没有文字时也能发
+  const canSend = !disabled && !streaming && (value.trim().length > 0 || images.length > 0)
 
   function showNotice(message: string): void {
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
@@ -247,7 +296,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     if (result.message) showNotice(result.message)
   }
 
-  /** 图片走附件通道（内容会随消息发给模型），其它文件只插入路径交给 read_file */
+  /** 图片走附件通道并放进待发送列表；其它文件只插入路径交给 read_file */
   async function insertAttachment(): Promise<void> {
     const picked = await window.api.file.pick()
     if (!picked) return
@@ -258,8 +307,12 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
         .catch(() => null)
 
       if (saved) {
-        const current = valueRef.current.trimEnd()
-        setValue(current ? `${current} ${saved.markdown}` : saved.markdown)
+        // 选中的是磁盘上的真实文件，预览直接用原路径，不必读回附件目录
+        const preview = await window.api.file
+          .preview({ path: picked.path })
+          .then((result) => result.url ?? result.dataUrl ?? '')
+          .catch(() => '')
+        setImages((list) => [...list, { ref: saved.ref, preview }])
         setDismissed(true)
         areaRef.current?.focus()
         return
@@ -272,24 +325,102 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     areaRef.current?.focus()
   }
 
+  /**
+   * 粘贴图片：剪贴板里是内存 bitmap，没有路径，走字节通道存进附件目录。
+   * 存好后只往待发送列表里放一张缩略图，不往输入框写路径。
+   * 只有确实带着图片时才拦下默认行为，否则纯文字粘贴会被吃掉。
+   */
+  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>): void {
+    const items = event.clipboardData?.items
+    if (!items) return
+
+    const files = [...items]
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => file !== null)
+    if (files.length === 0) return
+
+    event.preventDefault()
+
+    if (!sessionId) {
+      showNotice('开始对话后才能粘贴图片')
+      return
+    }
+
+    const current = sessionId
+
+    void (async () => {
+      for (const file of files) {
+        const saved = await saveImageFile(current, file)
+        if (!saved) {
+          showNotice('图片粘贴失败')
+          continue
+        }
+
+        // 预览直接用 object URL，不必再走一次 IPC 读盘
+        setImages((list) => [...list, { ref: saved.ref, preview: URL.createObjectURL(file) }])
+        setDismissed(true)
+      }
+
+      areaRef.current?.focus()
+    })()
+  }
+
+  /** 把一张图片存进附件目录；失败返回 null */
+  async function saveImageFile(
+    targetSession: string,
+    file: File
+  ): Promise<{ ref: string; markdown: string } | null> {
+    return file
+      .arrayBuffer()
+      .then((buffer) =>
+        window.api.attachment.saveBytes({
+          sessionId: targetSession,
+          bytes: new Uint8Array(buffer),
+          mimeType: file.type
+        })
+      )
+      .catch(() => null)
+  }
+
+  /** 从待发送列表里移除一张图片；预览地址同时释放 */
+  function removeImage(ref: string): void {
+    // 正在放大看的就是它时先关掉，否则预览会指向已释放的地址
+    setPreviewImage((current) => (current?.ref === ref ? null : current))
+
+    setImages((list) => {
+      const target = list.find((image) => image.ref === ref)
+      if (target) URL.revokeObjectURL(target.preview)
+      return list.filter((image) => image.ref !== ref)
+    })
+  }
+
   function submit(): void {
     const text = value.trim()
-    if (!text) return
+    // 只有图片没有文字时也允许发送
+    if (!text && images.length === 0) return
 
-    if (text.startsWith('/')) {
+    // 带图片时一律按普通消息走，不当作斜杠命令
+    if (!images.length && text.startsWith('/')) {
       setDismissed(true)
       void submitSlash(text)
       return
     }
 
     if (!canSend) return
+
+    // 图片在界面上是缩略图，发出去时再拼成引用写进消息正文
+    const prompt = [text, ...images.map((image) => `![图片](${image.ref})`)]
+      .filter(Boolean)
+      .join(' ')
+
+    images.forEach((image) => URL.revokeObjectURL(image.preview))
+    setPreviewImage(null)
+    setImages([])
     setValue('')
     historyRef.current = null
-    if (sessionId) drafts.current.set(sessionId, '')
-    onSend(
-      text,
-      selectedSkills.map((skill) => skill.id)
-    )
+    if (sessionId) drafts.current.set(sessionId, { text: '', images: [] })
+    onSend(prompt, selectedSkills.map((skill) => skill.id))
     // 发完继续留在输入框里，方便接着按 ↑ 翻历史或直接输入下一条
     areaRef.current?.focus()
   }
@@ -416,6 +547,12 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
   return (
     <div className="shrink-0 px-4 pb-4">
+      <ImageLightbox
+        src={previewImage?.preview ?? null}
+        alt="图片预览"
+        onClose={() => setPreviewImage(null)}
+      />
+
       <div className="relative mx-auto max-w-3xl">
         {notice && (
           <p className="mb-2 truncate rounded-md border border-border bg-overlay px-2 py-1 text-meta text-fg-muted">
@@ -446,6 +583,42 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
         )}
 
         <div className="rounded-card border border-border bg-overlay p-3">
+          {images.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {images.map((image) => (
+                <div
+                  key={image.ref}
+                  className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-surface"
+                >
+                  {/* 点击放大预览；删除按钮独立于它，避免按钮嵌套 */}
+                  <button
+                    type="button"
+                    aria-label="预览图片"
+                    title="点击预览"
+                    onClick={() => setPreviewImage(image)}
+                    className="block h-full w-full transition-opacity hover:opacity-80"
+                  >
+                    <img
+                      src={image.preview}
+                      alt="待发送的图片"
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="移除图片"
+                    title="移除图片"
+                    onClick={() => removeImage(image.ref)}
+                    className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-black/70 text-white transition-colors hover:bg-black/90"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {selectedSkills.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1">
               {selectedSkills.map((skill) => (
@@ -480,6 +653,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
               setDismissed(false)
             }}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={placeholder}
             className="w-full resize-none bg-transparent text-body outline-none placeholder:text-fg-muted disabled:cursor-not-allowed"
           />

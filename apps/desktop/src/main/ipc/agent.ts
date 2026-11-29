@@ -1,6 +1,7 @@
 import {
   agentAbortInputSchema,
   agentRunInputSchema,
+  attachmentSaveBytesInputSchema,
   attachmentSaveInputSchema,
   choiceRespondInputSchema,
   editPreviewSettingSchema,
@@ -11,7 +12,7 @@ import {
   webToolsSettingSchema
 } from '@mini-coding/shared'
 import { abortAgentRun, startAgentRun } from '../services/agentService'
-import { saveAttachment } from '../services/attachmentService'
+import { saveAttachment, saveAttachmentBytes } from '../services/attachmentService'
 import { getMcpSettings, reloadMcpServers, saveMcpSettings } from '../services/mcpService'
 import {
   getEditPreviewSetting,
@@ -82,6 +83,14 @@ export function registerAgentIpc(): void {
   handle(IpcChannels.attachmentSave, async (request) => {
     const input = attachmentSaveInputSchema.parse(request)
     const ref = await saveAttachment(input.sessionId, input.path)
+
+    return { ref, markdown: `![图片](${ref})` }
+  })
+
+  // 粘贴入口：图片从剪贴板来，没有文件路径，只能按字节写盘
+  handle(IpcChannels.attachmentSaveBytes, async (request) => {
+    const input = attachmentSaveBytesInputSchema.parse(request)
+    const ref = await saveAttachmentBytes(input.sessionId, input.bytes, input.mimeType)
 
     return { ref, markdown: `![图片](${ref})` }
   })
