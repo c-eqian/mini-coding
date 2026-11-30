@@ -60,3 +60,10 @@ export function extractFileRefs(text: string): string[] {
 
   return refs
 }
+
+/** 去掉正文里的 @ 文件引用；渲染层会把它们单独显示成 chip */
+export function stripFileRefs(text: string): string {
+  return text
+    .replace(/(^|\s)@["“][^"”]+["”]/g, '$1')
+    .replace(/(^|\s)@[^\s@]+/g, '$1')
+}

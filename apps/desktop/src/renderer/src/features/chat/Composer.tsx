@@ -7,7 +7,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent
 } from 'react'
-import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
+import { ArrowUp, FileText, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import type { WorkspaceEntry } from '@mini-coding/shared'
 import { isImagePath } from '@mini-coding/shared'
 import { ImageLightbox } from '@renderer/components/ui/ImageLightbox'
@@ -51,10 +51,17 @@ interface PendingImage {
   preview: string
 }
 
+/** 待发送的文件引用；界面上显示文件名，发送时拼成 @path */
+interface PendingFile {
+  path: string
+  name: string
+}
+
 /** 按会话保存的草稿：切走再回来输入内容与图片都还在 */
 interface Draft {
   text: string
   images: PendingImage[]
+  files: PendingFile[]
 }
 
 /** 输入区：Enter 发送，Shift + Enter 换行；以 / 开头时打开命令与技能面板 */
@@ -66,6 +73,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   const [value, setValue] = useState('')
   /** 待发送的图片；不写进输入框文本，避免一长串路径 */
   const [images, setImages] = useState<PendingImage[]>([])
+  /** 待发送的文件引用；以 chip 展示，发送时再拼成 @path */
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([])
   /** 正在放大预览的那张图；null 表示没打开 */
   const [previewImage, setPreviewImage] = useState<PendingImage | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -85,6 +94,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   valueRef.current = value
   const imagesRef = useRef(images)
   imagesRef.current = images
+  const pendingFilesRef = useRef(pendingFiles)
+  pendingFilesRef.current = pendingFiles
 
   const skills = useSkillStore((state) => state.skills)
   const selected = useSkillStore((state) => state.selected)
@@ -103,9 +114,14 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
   const pluginCommands = useMemo(() => pluginCommandEntries(plugins), [plugins])
 
-  const projectPath = useProjectStore(
-    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
-  )
+  // 有会话时严格按会话所属项目查；还没开始会话时才用左侧选中的项目
+  const sessionProjectId = useChatStore((state) => state.projectId)
+  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const targetProjectId = sessionId ? sessionProjectId : activeProjectId
+  const projectPath = useProjectStore((state) => {
+    if (!targetProjectId) return null
+    return state.projects.find((item) => item.id === targetProjectId)?.path ?? null
+  })
 
   // 末尾以 / 开头的词就展开面板：允许先写内容再用斜杠挑命令/技能
   const slashToken = useMemo(() => {
@@ -235,12 +251,17 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
     // 预览地址随草稿一起留着：切回来还要能看到缩略图，不能在此时释放
     if (previous) {
-      drafts.current.set(previous, { text: valueRef.current, images: imagesRef.current })
+      drafts.current.set(previous, {
+        text: valueRef.current,
+        images: imagesRef.current,
+        files: pendingFilesRef.current
+      })
     }
 
     const draft = sessionId ? drafts.current.get(sessionId) : null
     setValue(draft?.text ?? '')
     setImages(draft?.images ?? [])
+    setPendingFiles(draft?.files ?? [])
     setPreviewImage(null)
     historyRef.current = null
     previousSession.current = sessionId
@@ -298,8 +319,11 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     }
   }, [recallHistory])
 
-  // 只有图片、没有文字时也能发
-  const canSend = !disabled && !streaming && (value.trim().length > 0 || images.length > 0)
+  // 只有附件、没有文字时也能发
+  const canSend =
+    !disabled &&
+    !streaming &&
+    (value.trim().length > 0 || images.length > 0 || pendingFiles.length > 0)
 
   function showNotice(message: string): void {
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
@@ -412,13 +436,18 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     })
   }
 
+  /** 从待发送列表里移除一个文件引用 */
+  function removeFile(path: string): void {
+    setPendingFiles((list) => list.filter((file) => file.path !== path))
+  }
+
   function submit(): void {
     const text = value.trim()
-    // 只有图片没有文字时也允许发送
-    if (!text && images.length === 0) return
+    // 只有文件或图片没有文字时也允许发送
+    if (!text && images.length === 0 && pendingFiles.length === 0) return
 
-    // 带图片时一律按普通消息走，不当作斜杠命令
-    if (!images.length && text.startsWith('/')) {
+    // 带附件时一律按普通消息走，不当作斜杠命令
+    if (!images.length && !pendingFiles.length && text.startsWith('/')) {
       setDismissed(true)
       void submitSlash(text)
       return
@@ -426,17 +455,21 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
     if (!canSend) return
 
-    // 图片在界面上是缩略图，发出去时再拼成引用写进消息正文
-    const prompt = [text, ...images.map((image) => `![图片](${image.ref})`)]
+    // 文件和图片在界面上是 chip / 缩略图，发出去时再拼成引用写进消息正文
+    const fileRefs = pendingFiles.map((file) =>
+      /\s/.test(file.path) ? `@"${file.path}"` : `@${file.path}`
+    )
+    const prompt = [text, ...fileRefs, ...images.map((image) => `![图片](${image.ref})`)]
       .filter(Boolean)
       .join(' ')
 
     images.forEach((image) => URL.revokeObjectURL(image.preview))
     setPreviewImage(null)
     setImages([])
+    setPendingFiles([])
     setValue('')
     historyRef.current = null
-    if (sessionId) drafts.current.set(sessionId, { text: '', images: [] })
+    if (sessionId) drafts.current.set(sessionId, { text: '', images: [], files: [] })
     onSend(prompt, selectedSkills.map((skill) => skill.id))
     // 发完继续留在输入框里，方便接着按 ↑ 翻历史或直接输入下一条
     areaRef.current?.focus()
@@ -545,9 +578,13 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
       return
     }
 
-    // 路径里有空格时必须用引号包起来，否则识别时会断在空格上
-    const reference = /\s/.test(entry.path) ? `@"${entry.path}"` : `@${entry.path}`
-    setValue(`${valueRef.current.slice(0, fileToken.start)}${reference} `)
+    // 选中文件转成 chip：从输入框里去掉 @token，正文只保留文件名
+    setValue(valueRef.current.slice(0, fileToken.start).replace(/\s+$/, ''))
+    setPendingFiles((list) =>
+      list.some((file) => file.path === entry.path)
+        ? list
+        : [...list, { path: entry.path, name: entry.name }]
+    )
     setDismissed(true)
     areaRef.current?.focus()
   }
@@ -637,6 +674,30 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
         )}
 
         <div className="rounded-card border border-border bg-overlay p-3">
+          {pendingFiles.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1">
+              {pendingFiles.map((file) => (
+                <span
+                  key={file.path}
+                  title={file.path}
+                  className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-meta text-fg-muted"
+                >
+                  <FileText size={11} className="shrink-0" />
+                  <span className="max-w-[12rem] truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label="移除文件"
+                    title="移除文件"
+                    onClick={() => removeFile(file.path)}
+                    className="grid h-3.5 w-3.5 place-items-center rounded-full transition-colors hover:bg-surface-hover hover:text-fg"
+                  >
+                    <X size={9} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
           {images.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-2">
               {images.map((image) => (

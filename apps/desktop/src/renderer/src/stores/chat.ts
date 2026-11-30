@@ -38,6 +38,8 @@ interface Draft {
 
 interface ChatState {
   sessionId: string | null
+  /** 当前会话所属项目；没有会话或未归档时为 null */
+  projectId: string | null
   sessionTitle: string | null
   /** 当前使用的模型连接 */
   modelConfigId: string | null
@@ -153,6 +155,7 @@ function mergeProgress(
 
 export const useChatStore = create<ChatState>((set, get) => ({
   sessionId: null,
+  projectId: null,
   sessionTitle: null,
   modelConfigId: null,
   model: null,
@@ -236,6 +239,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (!session) {
       set({
         sessionId: null,
+        projectId: null,
         sessionTitle: null,
         messages: [],
         draft: null,
@@ -254,6 +258,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const messages = await window.api.message.list(session.id)
       set({
         sessionId: session.id,
+        projectId: session.projectId ?? null,
         sessionTitle: session.title,
         modelConfigId: session.modelConfigId ?? get().modelConfigId,
         model: session.model ?? get().model,

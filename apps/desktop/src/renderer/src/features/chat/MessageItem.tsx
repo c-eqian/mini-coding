@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { AlertCircle, History, RotateCcw, Square, Undo2 } from 'lucide-react'
-import type { Message } from '@mini-coding/shared'
+import { AlertCircle, FileText, History, RotateCcw, Square, Undo2 } from 'lucide-react'
+import { extractFileRefs, stripFileRefs, type Message } from '@mini-coding/shared'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
@@ -15,6 +15,12 @@ import type { TurnChanges } from './turnChanges'
 
 /** 工具调用 id -> 已落库的工具结果消息 */
 export type ToolResultMap = Map<string, Message>
+
+/** 取路径里的文件名，供文件 chip 显示 */
+function fileNameOf(path: string): string {
+  const clean = path.replace(/\/$/, '')
+  return clean.slice(clean.lastIndexOf('/') + 1)
+}
 
 interface MessageItemProps {
   message: Message
@@ -44,6 +50,10 @@ export function MessageItem({
   const checkpoints = useChatStore((state) => state.checkpoints)
   const rollbackCheckpoint = useChatStore((state) => state.rollbackCheckpoint)
   const [confirming, setConfirming] = useState(false)
+
+  // 用户消息里的 @ 文件引用单独显示成 chip，正文只留其它内容
+  const fileRefs = message.role === 'user' ? extractFileRefs(message.content) : []
+  const displayContent = fileRefs.length > 0 ? stripFileRefs(message.content) : message.content
 
   // 这条用户消息那一回合留下的磁盘检查点；重试过多次时取最新的一条
   const checkpoint =
@@ -84,7 +94,22 @@ export function MessageItem({
           whitespace-pre-wrap 保留。
         */}
         <div className="max-w-[85%] break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
-          <Markdown content={message.content} inBubble />
+          {displayContent.trim() && <Markdown content={displayContent} inBubble />}
+
+          {fileRefs.length > 0 && (
+            <div className={displayContent.trim() ? 'mt-1.5 flex flex-wrap gap-1' : 'flex flex-wrap gap-1'}>
+              {fileRefs.map((ref) => (
+                <span
+                  key={ref}
+                  title={ref}
+                  className="flex items-center gap-1 rounded border border-white/20 bg-black/20 px-1.5 py-0.5 text-meta text-primary-fg"
+                >
+                  <FileText size={11} className="shrink-0" />
+                  <span className="max-w-[12rem] truncate">{fileNameOf(ref)}</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {confirming && checkpoint && (
