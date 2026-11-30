@@ -1,25 +1,38 @@
 import { z } from 'zod'
 
-/** 工作区里的一个文件；path 是相对项目根的路径 */
-export const workspaceFileSchema = z.object({
+/** 工作区条目：文件或目录；path 是相对项目根的路径，目录以 / 结尾 */
+export const workspaceEntrySchema = z.object({
   path: z.string(),
-  /** 文件名，界面上突出显示 */
+  /** 名字，界面上突出显示 */
   name: z.string(),
   /** 所在目录，相对项目根；根目录下为空串 */
-  directory: z.string()
+  directory: z.string(),
+  type: z.enum(['file', 'dir'])
 })
 
-export type WorkspaceFile = z.infer<typeof workspaceFileSchema>
+export type WorkspaceEntry = z.infer<typeof workspaceEntrySchema>
 
 export const workspaceSearchInputSchema = z.object({
   projectPath: z.string().min(1),
-  /** 搜索词；为空表示列出前若干条 */
+  /** 搜索词；为空表示列出根目录 */
   query: z.string(),
   /** 最多返回多少条，默认 20 */
   limit: z.number().int().positive().max(100).optional()
 })
 
 export type WorkspaceSearchInput = z.infer<typeof workspaceSearchInputSchema>
+
+export const workspaceListInputSchema = z.object({
+  projectPath: z.string().min(1),
+  /** 相对项目根的目录；空串表示根目录 */
+  dir: z.string(),
+  /** 可选的名字过滤 */
+  query: z.string().optional(),
+  /** 最多返回多少条，默认 50 */
+  limit: z.number().int().positive().max(200).optional()
+})
+
+export type WorkspaceListInput = z.infer<typeof workspaceListInputSchema>
 
 /**
  * 从一段输入里取出 `@` 引用的文件路径，去重并保持出现顺序。

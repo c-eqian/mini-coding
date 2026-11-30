@@ -1,7 +1,16 @@
 import { execFile } from 'node:child_process'
-import { basename, relative, sep } from 'node:path'
-import { loadIgnoreMatcher, walkFiles } from '@mini-coding/agent-core'
-import type { WorkspaceFile, WorkspaceSearchInput } from '@mini-coding/shared'
+import { join, relative, sep } from 'node:path'
+import {
+  hasSkippedDirectory,
+  loadIgnoreMatcher,
+  walkFiles,
+  type IgnoreMatcher
+} from '@mini-coding/agent-core'
+import type {
+  WorkspaceEntry,
+  WorkspaceListInput,
+  WorkspaceSearchInput
+} from '@mini-coding/shared'
 
 /** 索引上限：超大仓库只取前这么多，避免把内存和时间花在极端项目上 */
 const MAX_INDEXED_FILES = 20_000
@@ -15,8 +24,10 @@ interface IndexEntry {
 
 const indexes = new Map<string, IndexEntry>()
 
-/** 给渲染进程的默认条数；搜索在主进程完成，不整份回传 */
+/** 搜索的默认条数 */
 const DEFAULT_LIMIT = 20
+/** 列目录的默认条数 */
+const DEFAULT_LIST_LIMIT = 50
 
 /** git 仓库优先走 ls-files：顺带包含未跟踪但未被忽略的文件，速度也远快于自己遍历 */
 function listWithGit(root: string): Promise<string[] | null> {
@@ -39,8 +50,7 @@ function listWithGit(root: string): Promise<string[] | null> {
 }
 
 /** 非 git 目录回退为异步遍历，顺带套用 .gitignore 规则 */
-async function listWithWalk(root: string): Promise<string[]> {
-  const ignore = await loadIgnoreMatcher(root)
+async function listWithWalk(root: string, ignore: IgnoreMatcher | null): Promise<string[]> {
   const files: string[] = []
 
   for await (const file of walkFiles(root, {
@@ -54,13 +64,36 @@ async function listWithWalk(root: string): Promise<string[]> {
   return files
 }
 
+/** 任一层目录被跳过或命中 .gitignore 时，整条路径都不进索引 */
+function isIgnoredPath(root: string, path: string, ignore: IgnoreMatcher | null): boolean {
+  if (hasSkippedDirectory(path)) return true
+  if (!ignore) return false
+
+  const segments = path.split('/')
+  let current = ''
+
+  for (let index = 0; index < segments.length; index += 1) {
+    current = current ? `${current}/${segments[index]}` : segments[index]
+    const isFile = index === segments.length - 1
+    if (ignore.ignores(join(root, current), !isFile)) return true
+  }
+
+  return false
+}
+
 /** 取（必要时重建）项目文件索引；只存路径，不读内容 */
 export async function listWorkspaceFiles(projectPath: string): Promise<string[]> {
   const cached = indexes.get(projectPath)
   if (cached && Date.now() - cached.at < INDEX_TTL_MS) return cached.files
 
-  const listed = (await listWithGit(projectPath)) ?? (await listWithWalk(projectPath))
-  const files = listed.slice(0, MAX_INDEXED_FILES)
+  // git 的 --exclude-standard 只管未跟踪文件，这里再按 .gitignore 过滤一遍，
+  // 保证 git 仓库和非 git 目录看到的是同一份清单。
+  const ignore = await loadIgnoreMatcher(projectPath)
+  const listed = (await listWithGit(projectPath)) ?? (await listWithWalk(projectPath, ignore))
+  const files = listed
+    .filter((path) => !isIgnoredPath(projectPath, path, ignore))
+    .slice(0, MAX_INDEXED_FILES)
+
   indexes.set(projectPath, { files, at: Date.now() })
   return files
 }
@@ -68,6 +101,84 @@ export async function listWorkspaceFiles(projectPath: string): Promise<string[]>
 /** 文件增删后主动失效，下一次查询重建 */
 export function invalidateWorkspaceIndex(projectPath: string | null): void {
   if (projectPath) indexes.delete(projectPath)
+}
+
+/** 把相对路径转成条目；目录路径需要以 / 结尾 */
+function toEntry(path: string, type: 'file' | 'dir'): WorkspaceEntry {
+  const clean = type === 'dir' ? path.replace(/\/$/, '') : path
+  const slash = clean.lastIndexOf('/')
+
+  return {
+    path,
+    name: clean.slice(slash + 1),
+    directory: slash === -1 ? '' : clean.slice(0, slash),
+    type
+  }
+}
+
+/** 从文件路径里收集所有目录前缀 */
+function collectDirectories(files: string[]): string[] {
+  const dirs = new Set<string>()
+
+  for (const file of files) {
+    let slash = file.indexOf('/')
+    while (slash !== -1) {
+      dirs.add(file.slice(0, slash + 1))
+      slash = file.indexOf('/', slash + 1)
+    }
+  }
+
+  return [...dirs]
+}
+
+/** 列出某个目录的直接子项；dir 为空表示根目录 */
+function entriesInDirectory(
+  files: string[],
+  dir: string,
+  filter: string,
+  limit: number
+): WorkspaceEntry[] {
+  const prefix = dir && !dir.endsWith('/') ? `${dir}/` : dir
+  const needle = filter.trim().toLowerCase()
+  const entries = new Map<string, WorkspaceEntry>()
+
+  for (const file of files) {
+    if (!file.startsWith(prefix)) continue
+
+    const rest = file.slice(prefix.length)
+    if (!rest) continue
+
+    const slash = rest.indexOf('/')
+    const entry =
+      slash === -1
+        ? toEntry(file, 'file')
+        : toEntry(prefix + rest.slice(0, slash + 1), 'dir')
+
+    if (entries.has(entry.path)) continue
+    if (needle && !entry.name.toLowerCase().includes(needle)) continue
+    entries.set(entry.path, entry)
+  }
+
+  return [...entries.values()]
+    .sort((left, right) =>
+      left.type === right.type
+        ? left.name.localeCompare(right.name)
+        : left.type === 'dir'
+          ? -1
+          : 1
+    )
+    .slice(0, limit)
+}
+
+/** 列出指定目录的直接子项，供 @ 面板逐层浏览 */
+export async function listWorkspaceEntries(input: WorkspaceListInput): Promise<WorkspaceEntry[]> {
+  const files = await listWorkspaceFiles(input.projectPath)
+  return entriesInDirectory(
+    files,
+    input.dir,
+    input.query ?? '',
+    input.limit ?? DEFAULT_LIST_LIMIT
+  )
 }
 
 /**
@@ -94,34 +205,34 @@ function subsequenceScore(target: string, query: string): number | null {
   return score
 }
 
-/** 按文件名模糊搜索工作区文件，只回前 limit 条 */
-export async function searchWorkspaceFiles(input: WorkspaceSearchInput): Promise<WorkspaceFile[]> {
+/** 按名字模糊搜索文件和目录，只回前 limit 条 */
+export async function searchWorkspaceEntries(
+  input: WorkspaceSearchInput
+): Promise<WorkspaceEntry[]> {
   const limit = input.limit ?? DEFAULT_LIMIT
   const query = input.query.trim().toLowerCase()
   const files = await listWorkspaceFiles(input.projectPath)
 
-  const scored: Array<{ path: string; score: number }> = []
+  if (!query) return entriesInDirectory(files, '', '', limit)
 
-  for (const path of files) {
-    if (!query) {
-      scored.push({ path, score: 0 })
-      continue
-    }
+  const scored: Array<{ entry: WorkspaceEntry; score: number }> = []
 
-    const nameScore = subsequenceScore(basename(path).toLowerCase(), query)
-    const pathScore = subsequenceScore(path.toLowerCase(), query)
-    if (nameScore === null && pathScore === null) continue
+  const consider = (path: string, type: 'file' | 'dir'): void => {
+    const entry = toEntry(path, type)
+    const nameScore = subsequenceScore(entry.name.toLowerCase(), query)
+    const pathScore = subsequenceScore(entry.path.toLowerCase(), query)
+    if (nameScore === null && pathScore === null) return
 
-    // 文件名命中权重更高，路径命中作为补充；同分时短路径优先
-    const score = (nameScore === null ? 0 : nameScore + 40) + (pathScore ?? 0) - path.length / 100
-    scored.push({ path, score })
+    // 文件名命中权重更高；同分时短路径优先，目录略微靠前便于进入
+    const base =
+      (nameScore === null ? 0 : nameScore + 40) + (pathScore ?? 0) - entry.path.length / 100
+    scored.push({ entry, score: base + (type === 'dir' ? 10 : 0) })
   }
 
-  scored.sort((left, right) => right.score - left.score || left.path.length - right.path.length)
+  for (const dir of collectDirectories(files)) consider(dir, 'dir')
+  for (const file of files) consider(file, 'file')
 
-  return scored.slice(0, limit).map((item) => ({
-    path: item.path,
-    name: basename(item.path),
-    directory: item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : ''
-  }))
+  scored.sort((left, right) => right.score - left.score || left.entry.path.length - right.entry.path.length)
+
+  return scored.slice(0, limit).map((item) => item.entry)
 }

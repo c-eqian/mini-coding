@@ -8,7 +8,7 @@ import {
   type KeyboardEvent
 } from 'react'
 import { ArrowUp, Paperclip, Sparkles, Square, X } from 'lucide-react'
-import type { WorkspaceFile } from '@mini-coding/shared'
+import type { WorkspaceEntry } from '@mini-coding/shared'
 import { isImagePath } from '@mini-coding/shared'
 import { ImageLightbox } from '@renderer/components/ui/ImageLightbox'
 import { useChatStore } from '@renderer/stores/chat'
@@ -39,6 +39,8 @@ interface ComposerProps {
 const NOTICE_DURATION_MS = 3200
 /** 文件搜索的防抖：连打时只在停顿后查一次索引 */
 const FILE_SEARCH_DEBOUNCE_MS = 80
+/** @ 面板里返回上级的伪条目 */
+const PARENT_ENTRY: WorkspaceEntry = { path: '..', name: '..', directory: '', type: 'dir' }
 
 /**
  * 待发送的图片。
@@ -118,40 +120,55 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     [slashOpen, slashToken, usableSkills, pluginCommands]
   )
 
-  /** 输入框末尾的 @ 引用；query 是 @ 之后到末尾的内容 */
+  /** 输入框末尾的 @ 引用；支持 @path 与 @"带空格的路径" */
   const fileToken = useMemo(() => {
-    const match = /(^|\s)@([^\s@]*)$/.exec(value)
+    const match = /(^|\s)@(?:"([^"]*)"?|([^\s@]*))$/.exec(value)
     if (!match) return null
-    return { query: match[2], start: match.index + match[1].length }
+    return { query: match[2] ?? match[3], start: match.index + match[1].length }
   }, [value])
   const fileQuery = fileToken?.query ?? ''
   const fileOpen = !slashOpen && fileToken !== null && !dismissed
+  // 有 / 时按目录浏览，否则按全仓模糊搜索
+  const slashAt = fileQuery.lastIndexOf('/')
+  const fileDir = slashAt >= 0 ? fileQuery.slice(0, slashAt + 1) : ''
+  const fileName = slashAt >= 0 ? fileQuery.slice(slashAt + 1) : fileQuery
 
-  const [files, setFiles] = useState<WorkspaceFile[]>([])
-  const [filesLoading, setFilesLoading] = useState(false)
+  const [fileEntries, setFileEntries] = useState<WorkspaceEntry[]>([])
+  const [entriesLoading, setEntriesLoading] = useState(false)
+  const menuEntries = fileDir ? [PARENT_ENTRY, ...fileEntries] : fileEntries
 
   useEffect(() => {
     if (!fileOpen || !projectPath) {
-      setFiles([])
-      setFilesLoading(false)
+      setFileEntries([])
+      setEntriesLoading(false)
       return
     }
 
     let cancelled = false
-    setFilesLoading(true)
+    setEntriesLoading(true)
 
     const timer = setTimeout(() => {
-      void window.api.workspace
-        .searchFiles({ projectPath, query: fileQuery, limit: 20 })
+      const listing = fileDir
+        ? window.api.workspace.listEntries({
+            projectPath,
+            dir: fileDir,
+            query: fileName || undefined,
+            limit: 50
+          })
+        : fileName
+          ? window.api.workspace.searchEntries({ projectPath, query: fileName, limit: 20 })
+          : window.api.workspace.listEntries({ projectPath, dir: '', limit: 50 })
+
+      void listing
         .then((list) => {
-          if (!cancelled) setFiles(list)
+          if (!cancelled) setFileEntries(list)
         })
         .catch(() => {
           // 索引读不到时当作没有匹配，不打断输入
-          if (!cancelled) setFiles([])
+          if (!cancelled) setFileEntries([])
         })
         .finally(() => {
-          if (!cancelled) setFilesLoading(false)
+          if (!cancelled) setEntriesLoading(false)
         })
     }, FILE_SEARCH_DEBOUNCE_MS)
 
@@ -159,7 +176,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
       cancelled = true
       clearTimeout(timer)
     }
-  }, [fileOpen, projectPath, fileQuery])
+  }, [fileOpen, projectPath, fileDir, fileName])
 
   useEffect(() => {
     setActiveIndex(0)
@@ -493,12 +510,43 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     return false
   }
 
-  /** 选中文件：把 @ 后面的内容换成相对路径，末尾补一个空格方便接着写 */
-  function pickFile(file: WorkspaceFile): void {
+  /** 把 @ 后面的内容替换成新的 token */
+  function replaceFileToken(token: string): void {
+    if (!fileToken) return
+    setValue(`${valueRef.current.slice(0, fileToken.start)}${token}`)
+    setDismissed(false)
+    setActiveIndex(0)
+    areaRef.current?.focus()
+  }
+
+  function parentOf(dir: string): string {
+    const trimmed = dir.endsWith('/') ? dir.slice(0, -1) : dir
+    const slash = trimmed.lastIndexOf('/')
+    return slash === -1 ? '' : trimmed.slice(0, slash + 1)
+  }
+
+  /** 目录 token；带空格时用未闭合的引号，继续输入仍能识别 */
+  function dirToken(dir: string): string {
+    return /\s/.test(dir) ? `@"${dir}` : `@${dir}`
+  }
+
+  /** 选中条目：目录进入下一层，文件插入引用 */
+  function pickFileEntry(entry: WorkspaceEntry): void {
     if (!fileToken) return
 
+    if (entry.path === PARENT_ENTRY.path) {
+      const parent = parentOf(fileDir)
+      replaceFileToken(parent ? dirToken(parent) : '@')
+      return
+    }
+
+    if (entry.type === 'dir') {
+      replaceFileToken(dirToken(entry.path))
+      return
+    }
+
     // 路径里有空格时必须用引号包起来，否则识别时会断在空格上
-    const reference = /\s/.test(file.path) ? `@"${file.path}"` : `@${file.path}`
+    const reference = /\s/.test(entry.path) ? `@"${entry.path}"` : `@${entry.path}`
     setValue(`${valueRef.current.slice(0, fileToken.start)}${reference} `)
     setDismissed(true)
     areaRef.current?.focus()
@@ -515,7 +563,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     }
 
     // 两个面板不会同时打开；谁打开谁接管按键
-    if (fileOpen && handleMenuKey(event, files.length, (index) => pickFile(files[index]))) return
+    if (fileOpen && handleMenuKey(event, menuEntries.length, (index) => pickFileEntry(menuEntries[index]))) return
     if (slashOpen && handleMenuKey(event, entries.length, (index) => pickEntry(entries[index]))) return
 
     // 历史召回：已经在浏览历史时随时接管；否则只在光标位于首行时接管 ↑，
@@ -562,12 +610,18 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
         {fileOpen && (
           <FileMenu
-            files={files}
+            entries={menuEntries}
             activeIndex={activeIndex}
             emptyHint={
-              !projectPath ? '先在左侧添加并选择一个项目' : filesLoading ? '正在读取文件…' : '没有匹配的文件'
+              !projectPath
+                ? '先在左侧添加并选择一个项目'
+                : entriesLoading
+                  ? '正在读取…'
+                  : fileDir
+                    ? '空目录或没有匹配'
+                    : '没有匹配的文件'
             }
-            onPick={pickFile}
+            onPick={pickFileEntry}
             onHover={setActiveIndex}
           />
         )}

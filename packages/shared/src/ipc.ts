@@ -92,7 +92,8 @@ import type {
   UsageExportInput,
   UsageExportResult,
   UsageSummary,
-  WorkspaceFile,
+  WorkspaceEntry,
+  WorkspaceListInput,
   WorkspaceSearchInput
 } from './domain'
 
@@ -157,7 +158,8 @@ export const IpcChannels = {
   contextUsage: 'context:usage',
 
   // 工作区文件索引
-  workspaceSearchFiles: 'workspace:search-files',
+  workspaceSearchEntries: 'workspace:search-entries',
+  workspaceListEntries: 'workspace:list-entries',
 
   // 磁盘检查点
   snapshotList: 'snapshot:list',
@@ -305,7 +307,8 @@ export interface IpcInvokeContract {
   [IpcChannels.compactionRun]: { req: CompactionRunInput; res: CompactionResult }
 
   [IpcChannels.contextUsage]: { req: ContextUsageInput; res: ContextUsage }
-  [IpcChannels.workspaceSearchFiles]: { req: WorkspaceSearchInput; res: WorkspaceFile[] }
+  [IpcChannels.workspaceSearchEntries]: { req: WorkspaceSearchInput; res: WorkspaceEntry[] }
+  [IpcChannels.workspaceListEntries]: { req: WorkspaceListInput; res: WorkspaceEntry[] }
   [IpcChannels.snapshotList]: { req: SnapshotListInput; res: SnapshotView[] }
   [IpcChannels.snapshotRollback]: { req: SnapshotRollbackInput; res: SnapshotRollbackResult }
   [IpcChannels.editPreviewGet]: { req: undefined; res: EditPreviewSetting }

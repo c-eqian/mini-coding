@@ -20,6 +20,18 @@ const SKIPPED_DIRECTORIES = new Set([
   '__pycache__'
 ])
 
+/** 路径里是否含有固定跳过的目录；末尾的文件名不算 */
+export function hasSkippedDirectory(path: string): boolean {
+  const segments = path.split('/')
+
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    const name = segments[index]
+    if (ALWAYS_SKIPPED_DIRECTORIES.has(name) || SKIPPED_DIRECTORIES.has(name)) return true
+  }
+
+  return false
+}
+
 export interface WalkOptions {
   signal: AbortSignal
   /** 项目 .gitignore 的规则；由宿主注入，缺失时只按固定目录跳过 */

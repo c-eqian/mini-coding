@@ -46,6 +46,7 @@ import {
   type SnapshotRollbackInput,
   type TestModelConfigInput,
   type UsageExportInput,
+  type WorkspaceListInput,
   type WorkspaceSearchInput
 } from '@mini-coding/shared'
 
@@ -154,8 +155,10 @@ const api = {
   },
 
   workspace: {
-    searchFiles: (input: WorkspaceSearchInput) =>
-      invoke(IpcChannels.workspaceSearchFiles, input)
+    searchEntries: (input: WorkspaceSearchInput) =>
+      invoke(IpcChannels.workspaceSearchEntries, input),
+    listEntries: (input: WorkspaceListInput) =>
+      invoke(IpcChannels.workspaceListEntries, input)
   },
 
   snapshot: {
