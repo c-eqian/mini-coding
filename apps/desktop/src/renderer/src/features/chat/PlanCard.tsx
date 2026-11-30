@@ -33,7 +33,7 @@ export function PlanCard({ content, onStart }: PlanCardProps) {
       </button>
 
       {open && (
-        <div className="border-t border-border px-3 py-2 text-meta leading-snug">
+        <div className="border-t border-border px-3 py-2 text-body-sm leading-relaxed">
           <Markdown content={content} compact />
         </div>
       )}

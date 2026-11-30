@@ -26,24 +26,24 @@
      * 若改 html 的基准字号，这些尺寸会跟着一起放大，那就不是「只放大文字」了。
      */
     --font-meta: 12px;
-    --font-body-sm: 13px;
-    --font-body: 15px;
-    --font-title: 15px;
+    --font-body-sm: 14px;
+    --font-body: 16px;
+    --font-title: 18px;
   }
 
   /* 由 App 根据外观设置写到 html 上，与 data-theme 同一套做法 */
   [data-font-size='medium'] {
     --font-meta: 13px;
-    --font-body-sm: 14px;
+    --font-body-sm: 15px;
     --font-body: 17px;
-    --font-title: 17px;
+    --font-title: 19px;
   }
 
   [data-font-size='large'] {
     --font-meta: 14px;
-    --font-body-sm: 15px;
+    --font-body-sm: 16px;
     --font-body: 19px;
-    --font-title: 19px;
+    --font-title: 21px;
   }
 
   html,
@@ -58,11 +58,12 @@
      * 中文字体前置：中英文都落在同一套字体上。
      * 若把 Segoe UI 放前面，Windows 上英文走 Segoe UI、中文才落到雅黑，
      * 同一行会混用两种字形，观感割裂。
-     * 苹方是 macOS 专有，Windows 上落到微软雅黑；两者都是黑体。
+     * 优先用更圆润的 MiSans / HarmonyOS Sans（装了就用），再退回苹方、雅黑。
      * 代码块不受影响：pre / code 仍由浏览器默认的等宽字体渲染。
      */
     font-family:
-      'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+      'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Hiragino Sans GB',
+      'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
       -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     font-size: var(--font-body);
     -webkit-font-smoothing: antialiased;
@@ -85,28 +86,31 @@
 @layer components {
   /* 正文跟随界面字号档位——它就是要看清的内容 */
   .markdown-body {
-    @apply break-words text-body leading-relaxed;
+    @apply break-words text-body leading-[1.7] tracking-[0.01em];
   }
 
-  /* 方案卡：比正文小一档、行距更紧，长方案也不至于占满屏幕 */
+  /* 方案卡：比正文小一档、行距放松，长方案也不至于占满屏幕 */
   .markdown-compact {
-    @apply text-meta leading-snug;
+    @apply text-body-sm leading-relaxed tracking-[0.01em];
   }
 
   .markdown-compact p {
-    @apply my-1.5;
+    @apply my-2;
   }
 
   .markdown-compact h1,
-  .markdown-compact h2,
+  .markdown-compact h2 {
+    @apply my-2 text-body font-semibold;
+  }
+
   .markdown-compact h3,
   .markdown-compact h4 {
-    @apply my-1.5 text-meta font-semibold;
+    @apply my-2 text-body-sm font-semibold text-fg;
   }
 
   .markdown-compact ul,
   .markdown-compact ol {
-    @apply my-1.5;
+    @apply my-2;
   }
 
   .markdown-body > *:first-child {
@@ -118,7 +122,7 @@
   }
 
   .markdown-body p {
-    @apply my-2 whitespace-pre-wrap;
+    @apply my-2.5 whitespace-pre-wrap;
   }
 
   .markdown-body h1,
