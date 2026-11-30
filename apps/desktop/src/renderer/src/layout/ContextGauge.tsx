@@ -33,10 +33,9 @@ function toneOf(percent: number): string {
   return 'text-primary'
 }
 
-function windowSourceLabel(source: 'config' | 'preset' | 'default'): string {
+function windowSourceLabel(source: 'config' | 'default'): string {
   if (source === 'config') return '手动设置'
-  if (source === 'preset') return '按模型名推断'
-  return '未知模型，用默认值'
+  return '默认值'
 }
 
 /**

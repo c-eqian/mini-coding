@@ -269,7 +269,7 @@ export function GeneralSettings() {
           </label>
 
           <label className="space-y-1">
-            <span className="text-body-sm text-fg-muted">触发阈值（窗口未知时）</span>
+            <span className="text-body-sm text-fg-muted">兜底触发阈值（无会话时）</span>
             <input
               type="number"
               aria-label="触发阈值"

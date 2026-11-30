@@ -8,7 +8,7 @@ import type {
   SaveModelConfigInput,
   TestResult
 } from '@mini-coding/shared'
-import { DEFAULT_CONTEXT_WINDOW, lookupContextWindow } from '@mini-coding/shared'
+import { DEFAULT_CONTEXT_WINDOW } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
 import { useModelConfigStore } from '@renderer/stores/modelConfig'
@@ -54,9 +54,8 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
   const [error, setError] = useState<string | null>(null)
 
   const preset = presetOf(presets, providerId)
-  // 留空时按模型名推断，占位提示直接给出会用的数字
-  const inferredWindow =
-    lookupContextWindow(defaultModel || models[0] || null) ?? DEFAULT_CONTEXT_WINDOW
+  // 留空时的默认值
+  const inferredWindow = DEFAULT_CONTEXT_WINDOW
   // 手填的窗口大小；填得不合法就当作没填
   const parsedWindow = Number(contextWindow)
   const contextWindowValue =
@@ -225,8 +224,8 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
               type="number"
               value={contextWindow}
               onChange={(event) => setContextWindow(event.target.value)}
-              placeholder={`留空按模型名推断（${formatTokens(inferredWindow)}）`}
-              title={`推断值：${exactTokens(inferredWindow)} tokens`}
+              placeholder={`留空使用默认值（${formatTokens(inferredWindow)}）`}
+              title={`默认值：${exactTokens(inferredWindow)} tokens`}
               className={inputClass}
             />
           </Field>

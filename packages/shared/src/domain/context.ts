@@ -6,7 +6,7 @@ export const contextBreakdownSchema = z.object({
   base: z.number(),
   /** 项目信息块 */
   project: z.number(),
-  /** 会话最初的任务定义（压缩后锚定目标） */
+  /** 首轮任务定义 */
   task: z.number(),
   /** 更早对话的压缩摘要 */
   summary: z.number(),
@@ -44,8 +44,8 @@ export const contextUsageSchema = z.object({
   measuredTokens: z.number().nullable(),
   estimatedTokens: z.number(),
   windowTokens: z.number(),
-  /** 窗口大小是手填的、按模型名推断的，还是用的默认值 */
-  windowSource: z.enum(['config', 'preset', 'default']),
+  /** 窗口大小是手填的，还是用的默认值 */
+  windowSource: z.enum(['config', 'default']),
   /** 占用百分比，保留一位小数；窗口未知时为 0 */
   percent: z.number(),
   source: z.enum(['measured', 'estimated']),

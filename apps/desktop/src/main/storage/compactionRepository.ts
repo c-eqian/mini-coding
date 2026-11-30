@@ -90,7 +90,7 @@ export function removeCompaction(sessionId: string): void {
   clearCompaction(sessionId)
 }
 
-/** 压缩设置的默认值：窗口可用时按窗口的 80% 触发，窗口靠猜时退回 24k */
+/** 默认按窗口的 80% 触发；threshold 仅在没有会话信息时用 */
 export function defaultCompactionSettings(): CompactionSettings {
   return {
     enabled: true,

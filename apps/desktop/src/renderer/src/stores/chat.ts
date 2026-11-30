@@ -508,7 +508,7 @@ async function handleStreamEvent(event: AgentStreamEvent): Promise<void> {
       break
 
     case 'compaction':
-      // 历史在发送前被自动压缩了，明说一句，免得用户疑惑上下文怎么变短了
+      // 自动压缩提示
       useChatStore.setState({
         notice: `上下文已自动压缩（压缩 ${event.compressedCount} 条），连续多次压缩可能降低准确度`
       })

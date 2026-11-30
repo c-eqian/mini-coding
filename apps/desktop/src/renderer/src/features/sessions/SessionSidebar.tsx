@@ -27,7 +27,7 @@ export function SessionSidebar() {
   const messageCount = useChatStore((state) => state.messages.length)
   const [query, setQuery] = useState('')
 
-  // 消息有增减就重载会话列表，让「上次活跃」时间与排序保持最新
+  // 消息变化后重载，保持时间和排序最新
   useEffect(() => {
     void refresh()
   }, [messageCount, refresh])

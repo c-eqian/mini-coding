@@ -179,7 +179,7 @@ async function executeRun(
     toolTokens
   })
 
-  // 自动压缩过就告诉用户一声：连续多次压缩会降低准确度，得让他知道
+  // 自动压缩后提示用户
   if (context.compacted) {
     emit({
       runId,
@@ -307,8 +307,7 @@ async function executeRun(
     signal: controller.signal,
     tools,
     toolContext,
-    // 一轮里工具输出可能把上下文顶到触发线；到了就停在这里，
-    // 让用户的下一条消息先触发压缩，避免请求超出窗口被拒
+    // 超出触发线就停，下一轮重新组装时会先压缩
     shouldStop: (running) => {
       const used = estimateMessagesTokens(running) + toolTokens
       if (used <= context.limitTokens) return null

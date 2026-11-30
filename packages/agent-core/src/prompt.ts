@@ -19,7 +19,7 @@ export interface SystemPromptContext {
   projectPath?: string
   /** 本轮启用的技能，正文会拼进提示末尾 */
   skills?: SystemPromptSkill[]
-  /** 会话最初的任务定义，压缩后用来锚定整体目标 */
+  /** 首轮任务定义 */
   task?: string | null
   /** 更早对话的压缩摘要 */
   summary?: string | null

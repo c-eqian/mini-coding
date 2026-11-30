@@ -30,12 +30,12 @@ export function estimateMessagesTokens(messages: ChatMessage[]): number {
   )
 }
 
-/** 最近这部分工具输出原样保留，避免刚用完的结果被裁掉 */
+/** 最近多少 token 的工具输出保留原文 */
 const DEFAULT_PRUNE_PROTECT_TOKENS = 40_000
-/** 可裁剪量太小时不动手，免得每轮都在边界上抖动 */
+/** 可裁剪量低于这个值就不动手 */
 const DEFAULT_PRUNE_MIN_TOKENS = 20_000
 
-/** 被裁剪的工具输出替换成的占位说明；原文仍留在消息表里，需要时可重新调用工具 */
+/** 被裁剪的工具输出占位 */
 export function prunedToolOutput(chars: number): string {
   return `（早期工具输出已省略，原 ${chars} 字符；如仍需要请重新调用对应工具获取）`
 }
@@ -48,12 +48,7 @@ export interface PruneResult<T> {
   prunedCount: number
 }
 
-/**
- * 裁剪过期的工具输出。
- * 工具结果往往是上下文里最占地方的部分，而且越早的越可能已经没用；
- * 这里把「最近 protectTokens 之外」的工具输出换成占位说明，其余消息原样保留。
- * 只改 content、不改结构，工具调用与结果仍一一对应。
- */
+/** 把较早的工具输出换成占位说明，只改 content */
 export function pruneToolOutputs<T extends { role: string; content: string }>(
   messages: T[],
   options: { protectTokens?: number; minPruneTokens?: number } = {}
@@ -61,7 +56,7 @@ export function pruneToolOutputs<T extends { role: string; content: string }>(
   const protectTokens = options.protectTokens ?? DEFAULT_PRUNE_PROTECT_TOKENS
   const minPruneTokens = options.minPruneTokens ?? DEFAULT_PRUNE_MIN_TOKENS
 
-  // 从最新往前数，累计工具输出直到预算用完；cutoff 是最早一条保留的工具输出下标
+  // 从最新往前累计，cutoff 之前都可裁剪
   let kept = 0
   let cutoff = messages.length
 
@@ -69,14 +64,14 @@ export function pruneToolOutputs<T extends { role: string; content: string }>(
     if (messages[index].role !== 'tool') continue
 
     const tokens = estimateTokens(messages[index].content)
-    // 单条就超预算时也要保留它自己，否则最新的大结果会被立即裁掉
+    // 最新一条即使超预算也保留
     if (kept > 0 && kept + tokens > protectTokens) break
 
     kept += tokens
     cutoff = index
   }
 
-  // 先看可裁量够不够，避免为了一点点收益改动大量消息
+  // 可裁剪量太少就不动手
   let prunable = 0
   for (let index = 0; index < cutoff; index += 1) {
     if (messages[index].role === 'tool') prunable += estimateTokens(messages[index].content)
@@ -217,7 +212,7 @@ export function buildCompactionMessages(
   ]
 }
 
-/** 自我校验的提示：让模型复查摘要有没有漏掉关键信息 */
+/** 让模型复查摘要是否漏掉关键信息 */
 export const COMPACTION_VERIFY_PROMPT = [
   '请严格检查上面这份摘要。',
   '是否遗漏了具体的文件路径、命令、接口名、报错、用户约束，或者把关键决定写模糊了？',
@@ -225,7 +220,7 @@ export const COMPACTION_VERIFY_PROMPT = [
   '只输出摘要正文，不要解释。'
 ].join('\n')
 
-/** 在既有总结对话之后追加一轮，让模型复查并改进摘要 */
+/** 在总结对话后追加一轮复查 */
 export function buildCompactionVerificationMessages(
   summaryMessages: ChatMessage[],
   summary: string

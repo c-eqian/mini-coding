@@ -31,9 +31,6 @@ export interface AgentRunOptions {
   maxTokens?: number
   /** 一次运行里最多几轮模型调用 */
   maxSteps?: number
-  /**
-   * 每轮回填完工具结果后调用，用来做运行中的预算检查。
-   * 返回说明文字表示应当停下（内容照常保留），返回 null 表示继续。
-   */
+  /** 每轮回填工具结果后调用；返回文字表示停下，返回 null 继续 */
   shouldStop?: (messages: ChatMessage[]) => string | null
 }
