@@ -1,9 +1,10 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { ChevronRight, FolderOpen, MessageSquare, Plus, Search, X } from 'lucide-react'
 import type { Project, Session } from '@mini-coding/shared'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { PanelHeader } from '@renderer/components/ui/PanelHeader'
 import { cn } from '@renderer/lib/cn'
+import { formatRelativeTime } from '@renderer/lib/time'
 import { useChatStore } from '@renderer/stores/chat'
 import { useProjectStore } from '@renderer/stores/project'
 
@@ -18,11 +19,18 @@ export function SessionSidebar() {
     toggleExpanded,
     createProject,
     removeProject,
-    startSession
+    startSession,
+    refresh
   } = useProjectStore()
 
   const activeSessionId = useChatStore((state) => state.sessionId)
+  const messageCount = useChatStore((state) => state.messages.length)
   const [query, setQuery] = useState('')
+
+  // 消息有增减就重载会话列表，让「上次活跃」时间与排序保持最新
+  useEffect(() => {
+    void refresh()
+  }, [messageCount, refresh])
 
   const keyword = query.trim().toLowerCase()
   const matchesTitle = (session: Session): boolean =>
@@ -282,26 +290,35 @@ function SessionRow({ session, active }: SessionRowProps) {
         <span className="truncate">{session.title}</span>
       </button>
 
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-        {confirming ? (
-          <button
-            type="button"
-            onClick={() => void removeSession(session.id, session.projectId)}
-            className="rounded px-1 text-meta text-red-400 hover:bg-red-500/10"
-          >
-            确认删除
-          </button>
-        ) : (
-          <button
-            type="button"
-            aria-label="删除会话"
-            title="删除会话"
-            onClick={() => setConfirming(true)}
-            className="grid h-5 w-5 place-items-center rounded hover:bg-surface"
-          >
-            <X size={11} />
-          </button>
-        )}
+      <div className="relative flex shrink-0 items-center justify-end">
+        <span
+          title={new Date(session.updatedAt).toLocaleString()}
+          className="text-meta text-fg-muted/60 tabular-nums transition-opacity group-hover:opacity-0"
+        >
+          {formatRelativeTime(session.updatedAt)}
+        </span>
+
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+          {confirming ? (
+            <button
+              type="button"
+              onClick={() => void removeSession(session.id, session.projectId)}
+              className="rounded px-1 text-meta text-red-400 hover:bg-red-500/10"
+            >
+              确认删除
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="删除会话"
+              title="删除会话"
+              onClick={() => setConfirming(true)}
+              className="grid h-5 w-5 place-items-center rounded hover:bg-surface"
+            >
+              <X size={11} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
