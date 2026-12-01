@@ -2,21 +2,29 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { AlertCircle, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
-import type { FilePreview } from '@mini-coding/shared'
+import type { FilePreview, GitDiff } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { describeError } from '@renderer/lib/errors'
+import { DiffView } from '@renderer/features/git/DiffView'
 import { usePreviewStore } from '@renderer/stores/preview'
 import { Markdown } from '@renderer/features/chat/Markdown'
 
 type PanelState =
   | { status: 'loading' }
   | { status: 'done'; preview: FilePreview }
+  | { status: 'diff'; diff: GitDiff }
   | { status: 'failed'; reason: string }
+
+/** 取路径里的文件名 */
+function fileNameOf(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path
+}
 
 /** 右侧预览区：由对话里的「预览」按钮唤起，左边缘可拖拽调整宽度 */
 export function PreviewPanel() {
   const path = usePreviewStore((state) => state.path)
   const root = usePreviewStore((state) => state.root)
+  const kind = usePreviewStore((state) => state.kind)
   const width = usePreviewStore((state) => state.width)
   const requestId = usePreviewStore((state) => state.requestId)
   const setWidth = usePreviewStore((state) => state.setWidth)
@@ -30,6 +38,27 @@ export function PreviewPanel() {
 
     let alive = true
     setState({ status: 'loading' })
+
+    if (kind === 'diff') {
+      if (!root) {
+        setState({ status: 'failed', reason: '没有可用的项目目录' })
+        return
+      }
+
+      void window.api.git
+        .diff({ projectPath: root, path, staged: false, mode: 'head', sourceRoot: root })
+        .then((diff) => {
+          if (alive) setState({ status: 'diff', diff })
+        })
+        .catch((error: unknown) => {
+          if (alive) setState({ status: 'failed', reason: describeError(error) })
+        })
+
+      return () => {
+        alive = false
+      }
+    }
+
     void window.api.file
       .preview(root ? { path, root } : { path })
       .then((preview) => {
@@ -43,7 +72,7 @@ export function PreviewPanel() {
       alive = false
     }
     // requestId 让「同一个文件再次点预览」也能重新读盘
-  }, [path, root, requestId])
+  }, [path, root, kind, requestId])
 
   /**
    * 拖左边缘：往左拖变宽。
@@ -82,6 +111,9 @@ export function PreviewPanel() {
   }
 
   const preview = state.status === 'done' ? state.preview : null
+  const diff = state.status === 'diff' ? state.diff : null
+  const name = preview?.name ?? (path ? fileNameOf(path) : '预览')
+  const fullPath = preview?.path ?? path
 
   return (
     <motion.aside
@@ -119,10 +151,13 @@ export function PreviewPanel() {
 
         <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="min-w-0">
-            <p className="truncate text-body-sm font-medium">{preview?.name ?? '预览'}</p>
-            {preview && (
-              <p className="truncate text-meta text-fg-muted" title={preview.path}>
-                {preview.path}
+            <p className="truncate text-body-sm font-medium">
+              {name}
+              {kind === 'diff' && <span className="ml-1.5 text-meta text-fg-muted">· 差异</span>}
+            </p>
+            {fullPath && (
+              <p className="truncate text-meta text-fg-muted" title={fullPath}>
+                {fullPath}
               </p>
             )}
           </div>
@@ -155,6 +190,7 @@ export function PreviewPanel() {
           )}
 
           {preview && <PreviewBody preview={preview} />}
+          {diff && <DiffView diff={diff} />}
         </div>
       </div>
     </motion.aside>

@@ -23,6 +23,8 @@ interface LayoutState {
   toggleSidebar: () => void
   toggleSettings: () => void
   toggleChanges: () => void
+  /** 直接设置改动面板的显隐；打开其它右栏内容时用它让位 */
+  setChangesVisible: (visible: boolean) => void
   /** 打开设置并定位到指定分区 */
   openSettings: (tab?: SettingsTabId) => void
 }
@@ -38,5 +40,6 @@ export const useLayoutStore = create<LayoutState>((set) => ({
   toggleSettings: () =>
     set((state) => ({ settingsVisible: !state.settingsVisible, settingsTab: null })),
   toggleChanges: () => set((state) => ({ changesVisible: !state.changesVisible })),
+  setChangesVisible: (visible) => set({ changesVisible: visible }),
   openSettings: (tab) => set({ settingsVisible: true, settingsTab: tab ?? null })
 }))

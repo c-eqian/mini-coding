@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { GitDiff, GitFileStatus, GitRepositoryState, GitSyncResult } from '@mini-coding/shared'
 
@@ -262,19 +262,31 @@ export async function getFileDiff(input: {
   projectPath: string
   path: string
   staged: boolean
+  mode?: 'worktree' | 'staged' | 'head'
+  sourceRoot?: string
 }): Promise<GitDiff> {
   try {
     const root = await requireRoot(input.projectPath)
+    // 会话里的路径相对项目目录，Git 面板的路径相对仓库根；统一换算成仓库内路径
+    const repoPath = input.sourceRoot
+      ? relative(root, resolve(input.sourceRoot, input.path)).split(sep).join('/')
+      : input.path
+    const absolute = input.sourceRoot
+      ? resolve(input.sourceRoot, input.path)
+      : isAbsolute(input.path)
+        ? input.path
+        : resolve(root, input.path)
+
     const state = await getGitStatus(root)
     const file =
-      state.staged.find((item) => item.path === input.path) ??
-      state.unstaged.find((item) => item.path === input.path)
+      state.staged.find((item) => item.path === repoPath) ??
+      state.unstaged.find((item) => item.path === repoPath)
 
     const untracked = file?.worktreeStatus === '?'
+    const stagedMode = input.mode ? input.mode === 'staged' : input.staged
 
-    if (untracked && !input.staged) {
-      const target = isAbsolute(input.path) ? input.path : resolve(root, input.path)
-      const info = await stat(target)
+    if (untracked && !stagedMode) {
+      const info = await stat(absolute)
 
       if (info.size > MAX_DIFF_BYTES) {
         return {
@@ -287,7 +299,7 @@ export async function getFileDiff(input: {
         }
       }
 
-      const content = await readFile(target, 'utf8')
+      const content = await readFile(absolute, 'utf8')
       return {
         path: input.path,
         text: content,
@@ -301,9 +313,9 @@ export async function getFileDiff(input: {
     const { stdout } = await git(root, [
       'diff',
       '--no-color',
-      ...(input.staged ? ['--cached'] : []),
+      ...(input.mode === 'head' ? ['HEAD'] : stagedMode ? ['--cached'] : []),
       '--',
-      input.path
+      repoPath
     ])
 
     if (!stdout.trim()) {

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ChevronRight, FilePen } from 'lucide-react'
-import { isPreviewable } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
+import { useChatStore } from '@renderer/stores/chat'
+import { useLayoutStore } from '@renderer/stores/layout'
 import { usePreviewStore } from '@renderer/stores/preview'
 import { useProjectStore } from '@renderer/stores/project'
 import { fileNameOf, type ChangedFile, type TurnChanges } from './turnChanges'
@@ -13,13 +14,20 @@ interface TurnSummaryProps {
 /**
  * 回答下方的「本轮改动」。
  * 重点不是过程，而是结论：这一轮到底改了哪些文件、动了多少行、跑了什么命令。
- * 文件名可点，直接打开右侧预览。
+ * 文件名可点，右侧展开这个文件的差异。
  */
 export function TurnSummary({ changes }: TurnSummaryProps) {
-  const openPreview = usePreviewStore((state) => state.open)
-  const workspaceRoot = useProjectStore(
-    (state) => state.projects.find((item) => item.id === state.activeProjectId)?.path ?? null
-  )
+  const openDiff = usePreviewStore((state) => state.openDiff)
+  const setChangesVisible = useLayoutStore((state) => state.setChangesVisible)
+  // 有会话时按会话所属项目定位；避免左侧选中别的项目时 diff 用错根目录
+  const sessionId = useChatStore((state) => state.sessionId)
+  const sessionProjectId = useChatStore((state) => state.projectId)
+  const activeProjectId = useProjectStore((state) => state.activeProjectId)
+  const targetProjectId = sessionId ? sessionProjectId : activeProjectId
+  const workspaceRoot = useProjectStore((state) => {
+    if (!targetProjectId) return null
+    return state.projects.find((item) => item.id === targetProjectId)?.path ?? null
+  })
 
   // 文件多的时候先收起来，只留一行总账
   const [open, setOpen] = useState(changes.files.length <= 5)
@@ -70,8 +78,12 @@ export function TurnSummary({ changes }: TurnSummaryProps) {
               key={file.path}
               file={file}
               onOpen={
-                isPreviewable(file.path)
-                  ? () => openPreview(file.path, workspaceRoot)
+                workspaceRoot
+                  ? () => {
+                      // Git 改动面板占着右栏时先让位，否则 diff 会被它挡住
+                      setChangesVisible(false)
+                      openDiff(file.path, workspaceRoot)
+                    }
                   : undefined
               }
             />

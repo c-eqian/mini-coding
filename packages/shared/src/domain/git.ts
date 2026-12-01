@@ -52,7 +52,11 @@ export type GitPathListInput = z.infer<typeof gitPathListInputSchema>
 export const gitDiffInputSchema = z.object({
   projectPath: z.string().min(1),
   path: z.string().min(1),
-  staged: z.boolean()
+  staged: z.boolean(),
+  /** 差异口径：工作区 / 暂存区 / 相对 HEAD（含两者）；不给时按 staged 推断 */
+  mode: z.enum(['worktree', 'staged', 'head']).optional(),
+  /** path 相对哪个目录；不给时视为相对仓库根（Git 面板的口径） */
+  sourceRoot: z.string().optional()
 })
 
 export type GitDiffInput = z.infer<typeof gitDiffInputSchema>
