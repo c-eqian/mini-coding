@@ -110,6 +110,9 @@ export async function initUpdater(): Promise<void> {
     // 是否下载交给用户决定，别在后台悄悄拉几十兆
     autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
+    // Windows 的差分下载要先拉旧安装包的 blockmap，网络稍差就会卡在准备阶段，
+    // 进度也按「差异块」算、看着像不动。统一走全量下载，进度按文件大小算，稳。
+    autoUpdater.disableDifferentialDownload = true
     // 默认的 logger 会往控制台堆整段堆栈，界面上已经有结论了；
     // 排查更新问题时设 MINI_CODING_UPDATE_DEBUG=1 可以打开
     autoUpdater.logger = process.env.MINI_CODING_UPDATE_DEBUG ? console : null
@@ -128,9 +131,11 @@ export async function initUpdater(): Promise<void> {
         notes: typeof info.releaseNotes === 'string' ? info.releaseNotes.slice(0, 2000) : null
       })
     )
-    autoUpdater.on('download-progress', (progress) =>
-      push({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) })
-    )
+    autoUpdater.on('download-progress', (progress) => {
+      // percent 在拿不到总大小时可能是 NaN / Infinity，先兜成 0，免得进度条宽度失效
+      const percent = Number.isFinite(progress.percent) ? progress.percent : 0
+      push({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(percent))) })
+    })
     autoUpdater.on('update-downloaded', (info) => push({ status: 'ready', version: info.version }))
     autoUpdater.on('error', (error) => {
       const message = error instanceof Error ? error.message : String(error)
@@ -179,6 +184,9 @@ export async function checkForUpdates(options: { silent: boolean } = { silent: t
 
 export async function downloadUpdate(): Promise<UpdateState> {
   if (!enabled) return state
+
+  // 先把界面切到下载中：首个进度事件要等连接建立后才来，期间不能一直停在「可下载」
+  if (state.status !== 'downloading') push({ status: 'downloading', percent: 0 })
 
   try {
     await autoUpdater.downloadUpdate()
