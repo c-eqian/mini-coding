@@ -1,3 +1,13 @@
+## [1.2.3](https://github.com/c-eqian/mini-coding/compare/v1.2.2...v1.2.3) (2026-12-05)
+
+### Features
+
+* **chat:** 支持聊天文件引用以标签形式展示与发送 ([80e4230](https://github.com/c-eqian/mini-coding/commit/80e423018406f7ded630e2db7747cbe5e372f34c))
+* **context:** 增强上下文压缩：任务锚点、预算检查与压缩提示 ([dc3ca95](https://github.com/c-eqian/mini-coding/commit/dc3ca95d075734e51a0d63aa0c1911b49ffb5fde))
+* **preview:** 支持在右侧预览面板查看文件差异 ([06fd96a](https://github.com/c-eqian/mini-coding/commit/06fd96a5e11e41ee33d18b7b9193a1654dc080fa))
+* **sessions:** 为会话列表增加相对活跃时间展示与自动刷新 ([20bbdfc](https://github.com/c-eqian/mini-coding/commit/20bbdfcc38f7d24743937cc00e6bba2ba9b5e08b))
+* **workspace:** 支持 @ 引用按目录浏览并搜索目录条目 ([cdcf1e5](https://github.com/c-eqian/mini-coding/commit/cdcf1e57452c23ef9cbc26ee36835ba39e0636a7))
+
 ## [1.2.2](https://github.com/c-eqian/mini-coding/compare/v1.2.1...v1.2.2) (2026-11-29)
 
 ### Bug Fixes

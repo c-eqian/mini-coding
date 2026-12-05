@@ -1,6 +1,6 @@
 {
   "name": "mini-coding",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "description": "Agent 桌面应用。要求不高——它干活，我点头。",
   "packageManager": "pnpm@12.21.0",
