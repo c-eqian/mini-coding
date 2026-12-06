@@ -97,7 +97,7 @@ export function ChatPanel() {
         choice={choice}
         onRespondChoice={(index) => void respondChoice(index)}
         onStartPlan={
-          // 只有还停在计划模式时才给入口：已经切走（或早就实施过）的会话，
+          // 只有还停在计划模式时才给入口。已经切走或早就实施过的会话，
           // 历史计划卡不该再显示「开始实施」
           permissionMode === 'plan'
             ? (plan) => {

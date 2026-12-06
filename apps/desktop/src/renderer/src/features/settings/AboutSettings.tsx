@@ -4,7 +4,7 @@ import type { AppInfo, UpdateState } from '@mini-coding/shared'
 import { SHORTCUTS } from '@renderer/lib/shortcuts'
 import { useChatStore } from '@renderer/stores/chat'
 
-/** 设置页「关于」tab：只放信息（版本、构建、数据目录位置、快捷键），不放任何开关 */
+/** 设置页「关于」tab 只放信息：版本、构建、数据目录位置、快捷键，不放任何开关 */
 export function AboutSettings() {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [failed, setFailed] = useState(false)

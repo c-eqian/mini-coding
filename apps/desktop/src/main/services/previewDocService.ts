@@ -39,8 +39,8 @@ function safeFileName(name: string): string {
 
 /**
  * 把一段 HTML 存进预览缓存，返回它的绝对路径。
- * 目录名取内容哈希：同一段内容重复预览不会堆文件，
- * 外面再包一层是为了文件名仍是可读的（预览区标题取的是文件名）。
+ * 目录名取内容哈希，同一段内容重复预览不会堆文件。
+ * 外面再包一层是为了文件名仍然可读，预览区标题取的就是文件名。
  */
 export async function savePreviewDoc(
   sessionId: string,

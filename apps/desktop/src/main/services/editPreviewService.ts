@@ -94,7 +94,7 @@ export async function planEditPreview(
       return null
     }
   } catch {
-    // 替换规则不成立（找不到 old_string、匹配多处）时不做预览，让工具自己报错
+    // 替换规则不成立时不做预览，让工具自己报错，比如找不到 old_string 或匹配多处
     return null
   }
 

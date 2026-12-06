@@ -38,7 +38,7 @@ export function createTaskRunner(options: {
   providerConfig: ProviderConfig | null
   model: string | null
   definitions: ToolDefinition[]
-  /** 父级上下文，取用时才求值——它和运行器在同一个对象里互相引用 */
+  /** 父级上下文，取用时才求值，它和运行器在同一个对象里互相引用 */
   context: () => ToolContext
 }): TaskRunner | null {
   const providerConfig = options.providerConfig

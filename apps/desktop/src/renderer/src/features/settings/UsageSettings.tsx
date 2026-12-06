@@ -247,7 +247,7 @@ export function UsageSettings() {
   )
 }
 
-/** 日期键（YYYY-MM-DD）是否落在最近 days 天里 */
+/** 日期键 YYYY-MM-DD 是否落在最近 days 天里 */
 function withinDays(key: string, days: number): boolean {
   const target = new Date(`${key}T00:00:00`).getTime()
   if (Number.isNaN(target)) return true

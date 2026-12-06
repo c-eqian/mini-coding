@@ -15,7 +15,7 @@ registerPreviewScheme()
 
 // 单实例锁：重复启动时聚焦已有窗口，避免多开
 // 数据目录要在任何数据访问之前定下来：用户可能把它改到了别处。
-// 这一步必须同步做完，而且要早于单实例锁——锁文件就放在 userData 下。
+// 这一步必须同步做完，而且要早于单实例锁，锁文件就放在 userData 下。
 applyDataDirSync()
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()

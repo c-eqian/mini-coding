@@ -27,7 +27,7 @@ export const agentAbortInputSchema = z
   .object({
     /** 要中止的那一轮 */
     runId: optionalId,
-    /** 或者：中止这个会话里所有还在跑的轮次（runId 过期或还没拿到时的退路） */
+    /** 或者中止这个会话里所有还在跑的轮次，用于 runId 过期或还没拿到时 */
     sessionId: optionalId
   })
   .refine((value) => Boolean(value.runId || value.sessionId), {

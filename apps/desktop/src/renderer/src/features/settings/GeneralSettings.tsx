@@ -37,7 +37,7 @@ const KEY_NAMES: Record<string, string> = {
 
 /**
  * 把一次按键翻译成 Electron 的 accelerator 写法。
- * 只认 Ctrl / Alt / Shift 加一个主键；没有修饰键的单字符会被拒绝——
+ * 只认 Ctrl / Alt / Shift 加一个主键。没有修饰键的单字符会被拒绝，
  * 那种组合注册成全局快捷键会把正常打字也抢走。
  */
 function acceleratorFromEvent(event: KeyboardEvent<HTMLButtonElement>): string | null {

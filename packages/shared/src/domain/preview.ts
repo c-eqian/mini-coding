@@ -83,7 +83,7 @@ export interface PreviewLocation {
 
 /**
  * 把绝对路径编码成预览地址。
- * 目录单独成一段，页面里的相对引用（同一目录下的样式、脚本）才能照常解析。
+ * 目录单独成一段，页面里的相对引用才能照常解析，比如同目录下的样式与脚本。
  */
 export function buildPreviewUrl(path: string): string {
   const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))

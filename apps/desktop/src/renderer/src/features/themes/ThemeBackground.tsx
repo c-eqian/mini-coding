@@ -17,8 +17,8 @@ export function ThemeBackground() {
 
   return (
     // 用负的 z-index 压到所有面板之下。
-    // 若用 z-index: 0，定位元素层会盖在静态元素（如状态栏）的底色之上，
-    // 那些区域的背景图就会「没被压暗」地露出来。
+    // 若用 z-index: 0，定位元素层会盖在状态栏这类静态元素的底色之上，
+    // 那些区域的背景图就会没被压暗地露出来。
     <div
       aria-hidden="true"
       data-testid="theme-background"

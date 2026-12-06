@@ -123,7 +123,7 @@ export function savePermissionSetting(input: PermissionSetting): PermissionSetti
 
 /**
  * 会话当前权限模式。
- * 运行时为准（生成中切换立即生效），落库只为重启后恢复；
+ * 以运行时为准，生成中切换立即生效；落库只为重启后恢复。
  * 老会话没有存过值，按通用里的默认值算。
  */
 const sessionModes = new Map<string, PermissionMode>()
@@ -152,7 +152,7 @@ function modeAllows(mode: PermissionMode, risk: ToolRisk): boolean {
 
 /**
  * 切换会话的权限模式：立即生效 + 落库，
- * 并把该会话里「新权限本来就允许」的待确认请求就地放行（不完全靠用户手动点）。
+ * 并把该会话里「新权限本来就允许」的待确认请求就地放行，不完全靠用户手动点。
  * 返回被自动放行的 requestId，界面据此把确认框收掉。
  */
 export function setSessionMode(sessionId: string, mode: PermissionMode): string[] {

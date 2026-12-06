@@ -36,7 +36,7 @@ function toSession(row: SessionRow): Session {
 
 /**
  * 查询会话列表：projectId 传 undefined 表示不过滤，传 null 表示只要未归档的。
- * 时间戳可能撞在同一毫秒上，因此再用插入顺序（rowid）兜底，保证顺序稳定。
+ * 时间戳可能撞在同一毫秒上，因此再用插入顺序 rowid 兜底，保证顺序稳定。
  */
 export function listSessions(input: ListSessionInput): Session[] {
   const database = getDatabase()

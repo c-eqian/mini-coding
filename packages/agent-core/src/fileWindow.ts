@@ -45,7 +45,7 @@ export async function readTextWindow(
 
 /**
  * 读取本轮 @ 引用的文件，按统一窗口截断。
- * 只认项目内的路径；读不到的跳过——模型还可以用 read_file 自己读。
+ * 只认项目内的路径。读不到的跳过，模型还可以用 read_file 自己读。
  */
 export async function readReferencedFiles(
   refs: string[],

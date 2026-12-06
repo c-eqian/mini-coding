@@ -90,7 +90,8 @@ function visibleMessages(sessionId: string): Message[] {
 
 /**
  * 取当前生效的摘要。
- * 摘要边界已经不在可见消息里（例如回退过）时整体作废，避免摘要描述的是已经被丢弃的内容。
+ * 摘要边界已经不在可见消息里时整体作废，比如消息被回退过，
+ * 避免摘要描述的是已经被丢弃的内容。
  */
 function activeCompaction(sessionId: string): StoredCompaction | null {
   const compaction = findCompaction(sessionId)
@@ -502,7 +503,7 @@ function lastMeasuredTokens(sessionId: string): number | null {
 
 /**
  * 当前会话的上下文占用。
- * 优先用 provider 上报的真实输入量（含工具 schema，最准），没有时退回本地估算。
+ * 优先用 provider 上报的真实输入量，含工具 schema，最准；没有时退回本地估算。
  */
 export async function getContextUsage(
   sessionId: string,

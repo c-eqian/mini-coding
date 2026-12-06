@@ -96,6 +96,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   imagesRef.current = images
   const pendingFilesRef = useRef(pendingFiles)
   pendingFilesRef.current = pendingFiles
+  /** 为放附件临时建会话时置位，跳过切换会话时的草稿搬运 */
+  const keepStateOnSessionChange = useRef(false)
 
   const skills = useSkillStore((state) => state.skills)
   const selected = useSkillStore((state) => state.selected)
@@ -217,7 +219,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
 
       if (direction === -1) {
         const current = historyRef.current
-        // 第一次往上翻时，把输入框里现有的内容记下来（以 DOM 为准，见眼前即所得）
+        // 第一次往上翻时把输入框现有内容记下来，以 DOM 为准
         if (current === null) draftBeforeHistory.current = areaRef.current?.value ?? valueRef.current
 
         const next = current === null ? history.length - 1 : Math.max(0, current - 1)
@@ -248,6 +250,13 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
   useEffect(() => {
     const previous = previousSession.current
     if (previous === sessionId) return
+
+    // 为放附件刚建的会话：内容本来就在，别清空
+    if (keepStateOnSessionChange.current) {
+      keepStateOnSessionChange.current = false
+      previousSession.current = sessionId
+      return
+    }
 
     // 预览地址随草稿一起留着：切回来还要能看到缩略图，不能在此时释放
     if (previous) {
@@ -337,31 +346,54 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     if (result.message) showNotice(result.message)
   }
 
-  /** 图片走附件通道并放进待发送列表；其它文件只插入路径交给 read_file */
+  /** 图片进缩略图列表，其它文件进 chip 列表 */
   async function insertAttachment(): Promise<void> {
     const picked = await window.api.file.pick()
     if (!picked) return
 
-    if (sessionId && isImagePath(picked.path)) {
-      const saved = await window.api.attachment
-        .save({ sessionId, path: picked.path })
-        .catch(() => null)
+    const isImage = isImagePath(picked.path)
 
-      if (saved) {
-        // 选中的是磁盘上的真实文件，预览直接用原路径，不必读回附件目录
-        const preview = await window.api.file
-          .preview({ path: picked.path })
-          .then((result) => result.url ?? result.dataUrl ?? '')
-          .catch(() => '')
-        setImages((list) => [...list, { ref: saved.ref, preview }])
-        setDismissed(true)
-        areaRef.current?.focus()
-        return
+    // 附件按会话存放，图片没有会话就无处落盘，先建一个
+    if (isImage && !useChatStore.getState().sessionId) {
+      keepStateOnSessionChange.current = true
+      try {
+        await useProjectStore.getState().startSession()
+      } catch {
+        keepStateOnSessionChange.current = false
       }
     }
 
-    const current = valueRef.current.trimEnd()
-    setValue(current ? `${current} ${picked.path}` : picked.path)
+    // 上面的 sessionId 是旧闭包值，重新取
+    const targetSession = useChatStore.getState().sessionId
+
+    if (isImage && targetSession) {
+      const saved = await window.api.attachment
+        .save({ sessionId: targetSession, path: picked.path })
+        .catch(() => null)
+
+      if (!saved) {
+        showNotice('图片添加失败')
+        return
+      }
+
+      // 选中的是磁盘上的文件，预览直接用原路径
+      const preview = await window.api.file
+        .preview({ path: picked.path })
+        .then((result) => result.url ?? result.dataUrl ?? '')
+        .catch(() => '')
+      setImages((list) => [...list, { ref: saved.ref, preview }])
+      setDismissed(true)
+      areaRef.current?.focus()
+      return
+    }
+
+    // 非图片与 @ 面板一致：只显示文件名，发送时才拼成引用
+    const name = picked.path.split(/[\\/]/).pop() ?? picked.path
+    setPendingFiles((list) =>
+      list.some((file) => file.path === picked.path)
+        ? list
+        : [...list, { path: picked.path, name }]
+    )
     setDismissed(true)
     areaRef.current?.focus()
   }
@@ -778,8 +810,8 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
               <button
                 type="button"
                 disabled={disabled}
-                aria-label="插入文件路径"
-                title="插入文件路径"
+                aria-label="添加附件"
+                title="添加附件（图片或文件）"
                 onClick={() => void insertAttachment()}
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
               >

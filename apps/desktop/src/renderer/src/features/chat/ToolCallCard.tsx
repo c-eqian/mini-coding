@@ -30,8 +30,8 @@ interface ToolCallCardProps {
 }
 
 /**
- * 一次工具调用，分三档：
- * 折叠一行说清做了什么；展开看具体改动（增删、正文、命令）；原始参数再点一层。
+ * 一次工具调用，分三档。
+ * 折叠一行说清做了什么，展开看增删、正文与命令，原始参数再点一层。
  */
 export function ToolCallCard({ name, args, status, output, active = false }: ToolCallCardProps) {
   const [expanded, setExpanded] = useState(active)

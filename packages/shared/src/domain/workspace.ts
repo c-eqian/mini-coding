@@ -37,7 +37,7 @@ export type WorkspaceListInput = z.infer<typeof workspaceListInputSchema>
 /**
  * 从一段输入里取出 `@` 引用的文件路径，去重并保持出现顺序。
  * 输入框插入的引用与用户手敲的写法在这里统一识别，注入内容时也以它为准。
- * 路径里有空格时用引号包起来（`@"my docs/a.md"`），这种写法优先。
+ * 路径里有空格时用引号包起来，写成 `@"my docs/a.md"`，这种写法优先。
  */
 export function extractFileRefs(text: string): string[] {
   const refs: string[] = []

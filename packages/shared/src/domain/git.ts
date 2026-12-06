@@ -53,9 +53,9 @@ export const gitDiffInputSchema = z.object({
   projectPath: z.string().min(1),
   path: z.string().min(1),
   staged: z.boolean(),
-  /** 差异口径：工作区 / 暂存区 / 相对 HEAD（含两者）；不给时按 staged 推断 */
+  /** 差异口径：工作区、暂存区或相对 HEAD。不给时按 staged 推断 */
   mode: z.enum(['worktree', 'staged', 'head']).optional(),
-  /** path 相对哪个目录；不给时视为相对仓库根（Git 面板的口径） */
+  /** path 相对哪个目录。不给时视为相对仓库根，与 Git 面板的口径一致 */
   sourceRoot: z.string().optional()
 })
 
@@ -63,7 +63,7 @@ export type GitDiffInput = z.infer<typeof gitDiffInputSchema>
 
 /**
  * 差异结果。
- * kind 为 file 时 text 是新文件的全文（还没有 diff 可看），empty 表示没有内容。
+ * kind 为 file 时 text 是新文件的全文，此时还没有 diff 可看。empty 表示没有内容。
  */
 export const gitDiffSchema = z.object({
   path: z.string(),

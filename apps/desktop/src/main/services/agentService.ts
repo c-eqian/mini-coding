@@ -51,7 +51,7 @@ const activeRuns = new Map<string, { controller: AbortController; sessionId: str
 /**
  * 中止生成。
  * 先按 runId 精确命中（若同时给了会话，还要求这轮属于该会话，避免误伤别的会话）；
- * 命不中——runId 过期、丢了、或压根没给——再按会话把还在跑的轮次停掉。
+ * 命不中再按会话把还在跑的轮次停掉，比如 runId 过期、丢了或压根没给。
  * 之所以要兜底：界面里的 runId 有可能过期（比如切过会话、重试过），
  * 只认 runId 的话点了停止会匹配不到任何东西，表现就是「点了没反应」。
  */
@@ -284,7 +284,7 @@ async function executeRun(
     }
   }
 
-  // 子智能体继承本轮上下文（同一套确认闸门、常驻进程与联网能力），只是不能再往下派发
+  // 子智能体继承本轮的确认闸门、常驻进程与联网能力，只是不能再往下派发
   toolContext.task = createTaskRunner({
     providerConfig: taskProvider,
     model: taskModel,

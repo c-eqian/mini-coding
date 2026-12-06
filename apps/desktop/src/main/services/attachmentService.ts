@@ -16,7 +16,7 @@ function attachmentRoot(): string {
 
 /**
  * 按内容哈希落盘，返回消息里的引用。
- * 选文件与粘贴两条入口共用它——内容相同即同一路径，天然去重。
+ * 选文件与粘贴两条入口共用它，内容相同即同一路径，天然去重。
  */
 async function persistImage(sessionId: string, bytes: Buffer, extension: string): Promise<string> {
   const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}${extension}`

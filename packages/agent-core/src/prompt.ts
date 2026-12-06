@@ -53,7 +53,7 @@ export interface SystemPromptPart {
 
 /**
  * 按块构造系统提示。
- * 拆块是为了让上下文用量能给出分项；拼接顺序上先交代背景（摘要、记忆）再交代本轮要求（技能、引用文件），
+ * 拆块是为了让上下文用量能给出分项。拼接顺序上先交代背景（摘要、记忆）再交代本轮要求（技能、引用文件），
  * 模型更不容易混淆优先级，而每轮都会变的引用文件排在最后，尽量不动前面的缓存前缀。
  */
 export function buildSystemPromptParts(context: SystemPromptContext = {}): SystemPromptPart[] {

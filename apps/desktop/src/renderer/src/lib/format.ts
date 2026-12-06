@@ -1,6 +1,6 @@
 /**
  * token 这类量级用单位缩写，别一直甩原始数字：
- * 小于 1000 保持原数，千级用 k（12.4k），百万级用 M（1.23M）。
+ * 小于 1000 保持原数，千级写成 12.4k，百万级写成 1.23M。
  */
 export function formatTokens(value: number): string {
   if (!Number.isFinite(value)) return '—'

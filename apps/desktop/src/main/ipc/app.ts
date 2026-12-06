@@ -26,7 +26,7 @@ export function registerAppIpc(): void {
 
   handle(IpcChannels.dataDirGet, () => getDataDirState())
 
-  // 不给目录时弹出系统选择框；给了就直接用（便于脚本与自测）
+  // 不给目录时弹出系统选择框，给了就直接用，便于脚本与自测
   handle(IpcChannels.dataDirChoose, async (request) => {
     const input = dataDirChooseInputSchema.parse(request)
 

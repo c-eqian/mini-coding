@@ -33,8 +33,8 @@ function deltasOf(call: ToolCallItem): { added: number; removed: number } | null
 }
 
 /**
- * 汇总这一轮到底动了什么：改过哪些文件（同一文件多次改动合并）、跑了哪些命令。
- * 只统计写成功的调用——被拒绝或失败的调用没有落盘，写进去反而误导。
+ * 汇总这一轮到底动了什么：改过哪些文件、跑了哪些命令，同一文件多次改动合并。
+ * 只统计写成功的调用，被拒绝或失败的调用没有落盘，写进去反而误导。
  */
 export function collectTurnChanges(calls: ToolCallItem[]): TurnChanges {
   const files = new Map<string, ChangedFile>()

@@ -47,7 +47,7 @@ export const messageSchema = z.object({
   toolCallId: z.string().nullable(),
   /** 工具消息的执行结果状态 */
   toolStatus: toolStatusSchema.nullable(),
-  /** 该条消息（通常为助手消息）的 token 消耗 */
+  /** 该条消息的 token 消耗，通常是助手消息 */
   usage: tokenUsageSchema.nullable(),
   /** 是否在计划模式下产出；界面据此用小字方案卡渲染 */
   planMode: z.boolean().default(false),

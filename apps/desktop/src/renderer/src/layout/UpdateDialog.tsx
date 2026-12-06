@@ -7,7 +7,7 @@ import { cn } from '@renderer/lib/cn'
 /**
  * 更新弹窗。
  * 只有「真的有事要用户决定」才出现：发现新版本、正在下载、待安装。
- * 后台自查失败、已是最新这类状态一律不弹——那是用户没问的事。
+ * 后台自查失败、已是最新这类状态一律不弹，那是用户没问的事。
  */
 export function UpdateDialog() {
   const [state, setState] = useState<UpdateState>({ status: 'idle', reason: null })
@@ -33,8 +33,7 @@ export function UpdateDialog() {
   // 否则下次真的下载时窗口又不弹了，用户会以为没在装
   useEffect(() => {
     if (state.status !== 'downloading') setDismissedDownloading(false)
-    // 主动再查一次更新时（checking → available）应当重新询问，
-    // 不能因为上次点过「暂不」就一直不弹
+    // 主动再查一次更新时应当重新询问，不能因为上次点过「暂不」就一直不弹
     if (state.status !== 'available') setDismissedAvailable(false)
   }, [state.status])
 

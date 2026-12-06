@@ -21,7 +21,7 @@ interface GitOutput {
 /**
  * 把 git 的报错翻成一句能看懂的话。
  * 桌面端没有终端可以交互，所以凭据类失败必须给出明确指向。
- * 注意 git 有些不成功的情况（例如没有内容可提交）把说明写在 stdout 上。
+ * 注意 git 有些不成功的情况会把说明写在 stdout 上，比如没有内容可提交。
  */
 function friendlyGitError(error: unknown): string {
   const stderr = (error as { stderr?: string }).stderr?.trim() ?? ''

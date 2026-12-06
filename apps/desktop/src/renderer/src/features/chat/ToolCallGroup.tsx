@@ -22,8 +22,8 @@ interface ToolCallGroupProps {
   reasoning?: string
   /**
    * 是否展开。
-   * 生成中传 true —— 边跑边看到每一步在做什么；
-   * 本轮结束、消息落库后传 false —— 收起成一行摘要，点开才看细节。
+   * 生成中传 true，边跑边看到每一步在做什么。
+   * 本轮结束、消息落库后传 false，收起成一行摘要，点开才看细节。
    */
   expanded: boolean
 }
@@ -90,7 +90,7 @@ function activeKeyOf(calls: ToolCallItem[]): string | null {
 
 /**
  * 本轮过程：思考 + 工具操作合成一块。
- * 生成中展开、输出结束后收起——用户先看着它一步步做，结论出来后只留一行摘要。
+ * 生成中展开、输出结束后收起，用户先看着它一步步做，结论出来后只留一行摘要。
  */
 export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroupProps) {
   const [open, setOpen] = useState(expanded)
@@ -99,7 +99,7 @@ export function ToolCallGroup({ calls, reasoning = '', expanded }: ToolCallGroup
   const thinking = showReasoning ? reasoning.trim() : ''
 
   useEffect(() => {
-    // 只在外部值真正翻转时同步一次（生成本轮结束就是这一次），其余时间尊重用户的手动开关
+    // 只在外部值真正翻转时同步一次，也就是生成本轮结束；其余时间尊重用户的手动开关
     if (previousExpanded.current === expanded) return
     previousExpanded.current = expanded
     setOpen(expanded)

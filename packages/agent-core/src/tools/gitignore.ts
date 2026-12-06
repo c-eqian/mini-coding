@@ -19,7 +19,7 @@ interface CompiledRule {
 /**
  * 把一条 gitignore 规则编译成正则。
  * 只实现常用语法（`*` / `**` / `?` / `!` / 前导与中间的斜杠 / 目录后缀 / `#` 注释），
- * 其余写法按字面处理——规则不完整时宁可少忽略，也不要误伤别的文件。
+ * 其余写法按字面处理。规则不完整时宁可少忽略，也不要误伤别的文件。
  */
 function compileRule(rawLine: string): CompiledRule | null {
   let pattern = rawLine.trim()

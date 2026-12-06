@@ -36,7 +36,7 @@ export type ContextUsageInput = z.infer<typeof contextUsageInputSchema>
 
 /**
  * 当前会话的上下文占用情况。
- * measured 来自上一次请求 provider 上报的输入量（最准，含工具 schema）；
+ * measured 来自上一次请求 provider 上报的输入量，最准，含工具 schema。
  * estimated 是本地按字符估算的结果，只在没有测量值兜底时使用。
  */
 export const contextUsageSchema = z.object({

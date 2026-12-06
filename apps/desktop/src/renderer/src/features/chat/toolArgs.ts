@@ -59,7 +59,7 @@ export interface ToolCallDescription {
 export interface ToolCallStats {
   /** 行数：写入的正文行数，或读出来的内容行数 */
   lines?: number
-  /** 新增 / 删除的行数（edit_file） */
+  /** edit_file 新增与删除的行数 */
   added?: number
   removed?: number
   /** 命令的退出码；只在非 0 时给出 */
@@ -120,7 +120,7 @@ export function describeToolStats(name: string, raw: string, output = ''): ToolC
 
 /**
  * 把一次工具调用说成人话。
- * 折叠状态下不显示工具名——用户关心的是「动了哪个文件」，所以只给动词与对象；
+ * 折叠状态下不显示工具名，用户关心的是「动了哪个文件」，所以只给动词与对象；
  * 工具名留在悬停提示与展开区里。插件工具没有统一的中文动词，退回工具名本身。
  */
 export function describeToolCall(name: string, raw: string): ToolCallDescription {

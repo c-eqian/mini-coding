@@ -117,7 +117,7 @@ export const IpcChannels = {
   permissionCancelled: 'permission:cancelled',
   /** 计划模式下模型请用户在候选方案里点一条 */
   choiceRequest: 'choice:request',
-  /** 待选的候选方案被取消（中断、切出计划模式） */
+  /** 待选的候选方案被取消，比如中断或切出计划模式 */
   choiceCancelled: 'choice:cancelled',
   updateState: 'update:state',
 

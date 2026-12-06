@@ -81,7 +81,7 @@ function isIgnoredPath(root: string, path: string, ignore: IgnoreMatcher | null)
   return false
 }
 
-/** 取（必要时重建）项目文件索引；只存路径，不读内容 */
+/** 取项目文件索引，必要时重建；只存路径，不读内容 */
 export async function listWorkspaceFiles(projectPath: string): Promise<string[]> {
   const cached = indexes.get(projectPath)
   if (cached && Date.now() - cached.at < INDEX_TTL_MS) return cached.files

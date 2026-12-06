@@ -98,7 +98,7 @@ export function MessageList({
 
     flush()
 
-    // 最终的正文消息如果带思考，把它并进上一组「本轮过程」——同一轮的思考不该分成两块
+    // 最终的正文消息如果带思考，把它并进上一组「本轮过程」，同一轮的思考不该分成两块
     for (let index = 0; index < list.length; index += 1) {
       const row = list[index]
       const next = list[index + 1]

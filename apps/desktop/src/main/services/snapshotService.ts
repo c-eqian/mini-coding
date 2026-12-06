@@ -95,7 +95,7 @@ export function beginCheckpoint(
 
 /**
  * 在工具改写文件之前留一份原内容。
- * 同一个文件在一个回合里只留第一次——回退要回到的是「这一回合开始前」。
+ * 同一个文件在一个回合里只留第一次，回退要回到的是「这一回合开始前」。
  */
 export async function captureFile(checkpoint: Checkpoint | null, absolutePath: string): Promise<void> {
   if (!checkpoint || checkpoint.entries.has(absolutePath)) return

@@ -83,7 +83,7 @@ export function applyDataDirSync(): void {
 }
 
 /**
- * 切换目录后把现有数据搬过去（复制，不搬移——出错时原数据一定还在）。
+ * 切换目录后把现有数据搬过去（复制，不搬移，出错时原数据一定还在）。
  * 必须在打开数据库之前 await 完成。
  */
 export async function migrateDataDirIfNeeded(): Promise<void> {
@@ -105,7 +105,7 @@ export async function migrateDataDirIfNeeded(): Promise<void> {
       )
       if (!exists) continue
 
-      // force: false —— 目标已有同名文件时不覆盖，避免破坏用户自己放进去的数据
+      // force: false 表示目标已有同名文件时不覆盖，避免破坏用户自己放进去的数据
       await cp(source, join(target, item), { recursive: true, force: false, errorOnExist: false })
     }
 

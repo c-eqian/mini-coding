@@ -144,7 +144,7 @@ function activate(pluginId: string, path: string): Record<string, unknown> {
 
 /**
  * 工具执行时拿到的上下文：文件与命令能力都回到主进程执行，并受工作目录范围限制。
- * 命令只对声明了 kind: 'execute' 的工具开放（该声明会让每次调用先请求用户确认）。
+ * 命令只对声明了 kind: 'execute' 的工具开放，该声明会让每次调用先请求用户确认。
  */
 function createContext(
   pluginId: string,

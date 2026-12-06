@@ -379,7 +379,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         sessionId: sessionId ?? undefined
       })
 
-      // 一轮都没中止，说明它早就结束了——把残留的生成状态收掉，别一直显示「生成中」
+      // 一轮都没中止，说明它早就结束了，把残留的生成状态收掉，别一直显示「生成中」
       if (aborted === 0) {
         const messages = await window.api.message.list(sessionId ?? '')
         useChatStore.setState({

@@ -4,7 +4,7 @@ import { resolveToolPath } from './paths'
 
 /**
  * 写文件的授权范围。
- * 子目录里的文件放开整个目录（覆盖其下层级），根目录下的文件只放开它自己——
+ * 子目录里的文件放开整个目录（覆盖其下层级），根目录下的文件只放开它自己。
  * 保守起见不提供「放开整个项目」，那等于把写权限完全交出去。
  */
 export function fileGrantScope(path: string, workspaceRoot: string | null): GrantScope | null {

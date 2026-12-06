@@ -78,7 +78,7 @@ export function PreviewPanel() {
    * 拖左边缘：往左拖变宽。
    * 预览区里可能是 iframe（HTML / PDF），指针一旦进入它，move/up 事件就被它接走，
    * 父窗口收不到 up 就会一直停留在拖拽状态。所以这里做两件事：
-   * 捕获指针让事件始终回到分隔条上；同时铺一层遮罩，让 iframe 根本收不到指针。
+   * 捕获指针让事件始终回到分隔条上，同时铺一层遮罩，让 iframe 根本收不到指针。
    */
   function handleResizeStart(event: React.PointerEvent<HTMLDivElement>): void {
     event.preventDefault()

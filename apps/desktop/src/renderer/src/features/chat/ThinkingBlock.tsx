@@ -32,7 +32,7 @@ export function ThinkingBody({ text, streaming = false }: { text: string; stream
 
 /**
  * 思考过程折叠块。
- * 默认收起成一行——正文才是要看的东西，想看模型怎么推的再点开。
+ * 默认收起成一行，正文才是要看的东西，想看模型怎么推的再点开。
  * 整块是否出现由外观设置里的开关决定。
  */
 export function ThinkingBlock({ text, streaming = false }: ThinkingBlockProps) {

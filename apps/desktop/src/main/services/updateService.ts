@@ -22,7 +22,7 @@ let initialized = false
 let enabled = false
 /**
  * 当前这次检查是不是我们自己悄悄发起的。
- * 后台检查失败不该变成界面上的错误提示——用户没问，就别打扰。
+ * 后台检查失败不该变成界面上的错误提示，用户没问就别打扰。
  */
 let silentCheck = false
 
@@ -43,8 +43,8 @@ export function attachUpdateTarget(webContents: WebContents): UpdateState {
 
 /**
  * 读出更新源信息。
- * generic 源给出的是 url；GitHub 源给出的是 provider + owner + repo，没有 url 字段，
- * 所以不能只按 url 判定——两者都要认，否则 GitHub 源会被当成"没配置"。
+ * generic 源给出的是 url，GitHub 源给出的是 provider + owner + repo，没有 url 字段，
+ * 所以不能只按 url 判定，两者都要认，否则 GitHub 源会被当成没配置。
  */
 async function resolveFeed(): Promise<{ url: string | null; github: boolean }> {
   const overrideUrl = process.env[UPDATE_URL_ENV]?.trim()
@@ -71,7 +71,7 @@ async function resolveFeed(): Promise<{ url: string | null; github: boolean }> {
 
 /**
  * `.invalid` 是保留域名，也是仓库里的占位值。
- * 它不是"配错了"，而是"还没配"——不能拿它去发请求，否则每次启动都是一次必然的 DNS 失败。
+ * 它不是配错了，而是还没配，不能拿它去发请求，否则每次启动都是一次必然的 DNS 失败。
  */
 function isPlaceholderFeed(url: string | null): boolean {
   if (!url) return true
@@ -158,7 +158,7 @@ export async function initUpdater(): Promise<void> {
 
 /**
  * 检查更新。
- * silent 为 true 时不推 checking / current / error——界面完全安静，只有真的发现新版本才会冒出来。
+ * silent 为 true 时不推 checking / current / error，界面完全安静，只有真的发现新版本才会冒出来。
  */
 export async function checkForUpdates(options: { silent: boolean } = { silent: true }): Promise<UpdateState> {
   if (!enabled) return state
