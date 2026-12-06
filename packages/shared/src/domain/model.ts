@@ -25,11 +25,22 @@ export const modelConfigSchema = z.object({
   updatedAt: z.number()
 })
 
-export type ModelConfig = z.infer<typeof modelConfigSchema>
+export type ModelConfig = z.infer<typeof modelConfigSchema> & {
+  /**
+   * 密钥存着但解不开，常见于换过数据目录或换过机器。
+   * 只在主进程内计算，不落库。
+   */
+  apiKeyUnreadable: boolean
+}
 
 /** 提供给渲染进程的视图：不含密钥，仅告知是否已配置 */
 export const modelConfigViewSchema = modelConfigSchema.omit({ apiKey: true }).extend({
-  hasApiKey: z.boolean()
+  hasApiKey: z.boolean(),
+  /**
+   * 配过密钥但解不开，常见于换过数据目录或换过机器。
+   * 与 hasApiKey 为 false 区分开：这种情况要让用户知道重新填一次就行。
+   */
+  apiKeyUnreadable: z.boolean()
 })
 
 export type ModelConfigView = z.infer<typeof modelConfigViewSchema>

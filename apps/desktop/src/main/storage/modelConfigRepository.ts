@@ -6,7 +6,7 @@ import {
   type ProviderId,
   type SaveModelConfigInput
 } from '@mini-coding/shared'
-import { decryptSecret, encryptSecret } from '../secrets'
+import { decryptSecret, encryptSecret, isSecretUnreadable } from '../secrets'
 import { getDatabase } from './database'
 
 interface ModelConfigRow {
@@ -38,7 +38,8 @@ function toModelConfig(row: ModelConfigRow): ModelConfig {
     apiKey: decryptSecret(row.api_key),
     contextWindow: row.context_window ?? undefined,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
+    apiKeyUnreadable: isSecretUnreadable(row.api_key)
   }
 }
 
@@ -54,7 +55,8 @@ export function toModelConfigView(config: ModelConfig): ModelConfigView {
     contextWindow: config.contextWindow,
     createdAt: config.createdAt,
     updatedAt: config.updatedAt,
-    hasApiKey: config.apiKey.length > 0
+    hasApiKey: config.apiKey.length > 0,
+    apiKeyUnreadable: config.apiKeyUnreadable
   }
 }
 
@@ -128,7 +130,7 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
     return updated
   }
 
-  const config: ModelConfig = {
+  const config = {
     id: randomUUID(),
     providerId: payload.providerId,
     label: payload.label,
@@ -160,7 +162,10 @@ export function saveModelConfig(input: SaveModelConfigInput): ModelConfig {
       config.updatedAt
     )
 
-  return config
+  // 读回来再返回，这样带上的都是落库后的真实状态
+  const created = findModelConfig(config.id)
+  if (!created) throw new Error('保存模型配置失败')
+  return created
 }
 
 export function removeModelConfig(id: string): void {

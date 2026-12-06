@@ -21,3 +21,18 @@ export function decryptSecret(stored: string): string {
     return ''
   }
 }
+
+/**
+ * 判断一条密文是不是解不开。
+ * 用来把「没配过密钥」和「配过但解不开」区分开——后者要让用户知道该重新填一次。
+ */
+export function isSecretUnreadable(stored: string): boolean {
+  if (!stored.startsWith(CIPHER_PREFIX)) return false
+
+  try {
+    safeStorage.decryptString(Buffer.from(stored.slice(CIPHER_PREFIX.length), 'base64'))
+    return false
+  } catch {
+    return true
+  }
+}

@@ -17,11 +17,16 @@ const defaultUserData = app.getPath('userData')
  */
 const locationFile = join(defaultUserData, 'data-directory.json')
 
-/** 换目录时一起搬过去的内容；Chromium 的缓存不搬 */
+/**
+ * 换目录时一起搬过去的内容；Chromium 的缓存不搬。
+ * `Local State` 必须搬：模型密钥用 safeStorage 加密，而它的主密钥就存在这里，
+ * 不搬过去新目录会生成另一把钥匙，旧密文全都解不开。
+ */
 const DATA_ITEMS = [
   'mini-coding.db',
   'mini-coding.db-wal',
   'mini-coding.db-shm',
+  'Local State',
   'skills',
   'plugins',
   'themes',
@@ -83,14 +88,75 @@ export function applyDataDirSync(): void {
 }
 
 /**
+ * 把默认目录的 Local State 换到目标目录。
+ *
+ * 模型密钥用 safeStorage 加密，而它的主钥匙就存在 Local State 里。
+ * 老版本切换目录时漏搬了它，新目录会生成另一把钥匙，旧密文全都解不开。
+ *
+ * 只在「两边数据库是同一份」时替换：那说明数据是从默认目录复制过来的，
+ * 密文用的一定是默认目录那把钥匙。用户在新目录里重新配过密钥后数据库会变，
+ * 这时就不动，避免把人家的新密钥弄失效。
+ *
+ * 必须在任何 safeStorage 调用之前执行——钥匙一旦加载进内存，换文件就不再生效。
+ */
+async function adoptCryptoKey(target: string): Promise<void> {
+  if (target === defaultUserData) return
+
+  const source = join(defaultUserData, 'Local State')
+  const destination = join(target, 'Local State')
+
+  if (!(await fileExists(source))) return
+
+  // 目标还没有就直接补
+  if (!(await fileExists(destination))) {
+    await cp(source, destination, { force: false, errorOnExist: false }).catch(() => undefined)
+    return
+  }
+
+  // 钥匙本来就一样时不必动
+  if (await sameFile(source, destination)) return
+
+  // 两边数据库不是同一份，说明数据已经各自生长，不动它的钥匙
+  if (!(await sameFile(join(defaultUserData, 'mini-coding.db'), join(target, 'mini-coding.db')))) {
+    return
+  }
+
+  await cp(source, destination, { force: true, errorOnExist: false }).catch(() => undefined)
+}
+
+/** 两个文件内容是否一致 */
+async function sameFile(left: string, right: string): Promise<boolean> {
+  const [a, b] = await Promise.all([
+    readFile(left, 'utf8').catch(() => null),
+    readFile(right, 'utf8').catch(() => null)
+  ])
+
+  return a !== null && a === b
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/**
  * 切换目录后把现有数据搬过去（复制，不搬移，出错时原数据一定还在）。
  * 必须在打开数据库之前 await 完成。
  */
 export async function migrateDataDirIfNeeded(): Promise<void> {
   const location = await readLocation()
-  if (!location.directory || !location.copyOnNextStart) return
+  if (!location.directory) return
 
   const target = app.getPath('userData')
+
+  // 已经在用自定义目录：老版本漏搬过 Local State，每次启动校正一次
+  if (!location.copyOnNextStart) {
+    if (target !== defaultUserData) await adoptCryptoKey(target)
+    return
+  }
+
   if (target === defaultUserData) {
     await writeLocation({ directory: location.directory, copyOnNextStart: false, lastError: null })
     return
@@ -99,15 +165,14 @@ export async function migrateDataDirIfNeeded(): Promise<void> {
   try {
     for (const item of DATA_ITEMS) {
       const source = join(defaultUserData, item)
-      const exists = await stat(source).then(
-        () => true,
-        () => false
-      )
-      if (!exists) continue
+      if (!(await fileExists(source))) continue
 
       // force: false 表示目标已有同名文件时不覆盖，避免破坏用户自己放进去的数据
       await cp(source, join(target, item), { recursive: true, force: false, errorOnExist: false })
     }
+
+    // 早期版本没搬 Local State，导致模型密钥解不开
+    await adoptCryptoKey(target)
 
     await writeLocation({ directory: location.directory, copyOnNextStart: false, lastError: null })
   } catch (error) {

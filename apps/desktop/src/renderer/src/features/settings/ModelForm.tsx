@@ -62,8 +62,8 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
     contextWindow.trim() && Number.isFinite(parsedWindow) && parsedWindow >= 1000
       ? Math.round(parsedWindow)
       : undefined
-  // 编辑已有配置且未重填密钥时，沿用已保存的那份
-  const keyReady = apiKey.length > 0 || Boolean(initial?.hasApiKey)
+  // 编辑已有配置且未重填密钥时，沿用已保存的那份；解不开的密钥不算就绪
+  const keyReady = apiKey.length > 0 || Boolean(initial?.hasApiKey && !initial.apiKeyUnreadable)
   const canSubmit =
     label.trim().length > 0 &&
     baseUrl.trim().length > 0 &&
@@ -213,7 +213,13 @@ export function ModelForm({ presets, initial, onDone }: ModelFormProps) {
               type="password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder={initial?.hasApiKey ? '留空表示沿用已保存的密钥' : '粘贴密钥'}
+              placeholder={
+                initial?.apiKeyUnreadable
+                  ? '原密钥已失效，请重新填写'
+                  : initial?.hasApiKey
+                    ? '留空表示沿用已保存的密钥'
+                    : '粘贴密钥'
+              }
               className={inputClass}
             />
           </Field>

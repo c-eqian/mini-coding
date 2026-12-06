@@ -142,10 +142,16 @@ function ModelCard({ config, presets, onEdit, onRemove }: ModelCardProps) {
             'inline-block rounded px-1.5 py-0.5 text-meta',
             config.hasApiKey
               ? 'bg-emerald-500/10 text-emerald-400'
-              : 'bg-surface-hover text-fg-muted'
+              : config.apiKeyUnreadable
+                ? 'bg-amber-500/10 text-amber-400'
+                : 'bg-surface-hover text-fg-muted'
           )}
         >
-          {config.hasApiKey ? '已配置密钥' : '未配置密钥'}
+          {config.hasApiKey
+            ? '已配置密钥'
+            : config.apiKeyUnreadable
+              ? '密钥已失效'
+              : '未配置密钥'}
         </span>
         <span className="inline-block rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
           {config.models.length} 个模型
