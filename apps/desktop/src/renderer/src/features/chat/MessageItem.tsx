@@ -6,6 +6,8 @@ import { CopyButton } from '@renderer/components/ui/CopyButton'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
 import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { useChatStore } from '@renderer/stores/chat'
+import { usePreviewStore } from '@renderer/stores/preview'
+import { useProjectStore } from '@renderer/stores/project'
 import { Markdown } from './Markdown'
 import { PlanCard } from './PlanCard'
 import { ThinkingBlock } from './ThinkingBlock'
@@ -50,6 +52,14 @@ export function MessageItem({
   const checkpoints = useChatStore((state) => state.checkpoints)
   const rollbackCheckpoint = useChatStore((state) => state.rollbackCheckpoint)
   const [confirming, setConfirming] = useState(false)
+
+  // 文件 chip 点开要在右栏预览，路径按会话所属项目补全
+  const openPreview = usePreviewStore((state) => state.open)
+  const projectId = useChatStore((state) => state.projectId)
+  const workspaceRoot = useProjectStore((state) => {
+    if (!projectId) return null
+    return state.projects.find((item) => item.id === projectId)?.path ?? null
+  })
 
   // 用户消息里的 @ 文件引用单独显示成 chip，正文只留其它内容
   const fileRefs = message.role === 'user' ? extractFileRefs(message.content) : []
@@ -99,14 +109,17 @@ export function MessageItem({
           {fileRefs.length > 0 && (
             <div className={displayContent.trim() ? 'mt-1.5 flex flex-wrap gap-1' : 'flex flex-wrap gap-1'}>
               {fileRefs.map((ref) => (
-                <span
+                <button
                   key={ref}
+                  type="button"
+                  aria-label="预览文件"
                   title={ref}
-                  className="flex items-center gap-1 rounded border border-white/20 bg-black/20 px-1.5 py-0.5 text-meta text-primary-fg"
+                  onClick={() => openPreview(ref, workspaceRoot)}
+                  className="flex min-w-0 items-center gap-1 rounded border border-white/20 bg-black/20 px-1.5 py-0.5 text-meta text-primary-fg transition-colors hover:bg-black/30"
                 >
                   <FileText size={11} className="shrink-0" />
                   <span className="max-w-[12rem] truncate">{fileNameOf(ref)}</span>
-                </span>
+                </button>
               ))}
             </div>
           )}

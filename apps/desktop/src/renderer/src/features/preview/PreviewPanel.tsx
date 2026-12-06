@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
-import { AlertCircle, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
+import { AlertCircle, Code, FileQuestion, ImageOff, Loader2, X } from 'lucide-react'
 import type { FilePreview, GitDiff } from '@mini-coding/shared'
 import { cn } from '@renderer/lib/cn'
 import { describeError } from '@renderer/lib/errors'
@@ -32,6 +32,12 @@ export function PreviewPanel() {
 
   const [state, setState] = useState<PanelState>({ status: 'loading' })
   const [dragging, setDragging] = useState(false)
+  /** 只看源码；换文件时回到渲染视图 */
+  const [showSource, setShowSource] = useState(false)
+
+  useEffect(() => {
+    setShowSource(false)
+  }, [path, requestId])
 
   useEffect(() => {
     if (!path) return
@@ -115,6 +121,9 @@ export function PreviewPanel() {
   const name = preview?.name ?? (path ? fileNameOf(path) : '预览')
   const fullPath = preview?.path ?? path
 
+  // 有源码可看的类型才给切换：HTML 能渲染也能看源码，markdown / text 本身就是源码
+  const canToggleSource = preview !== null && preview.content !== null
+
   return (
     <motion.aside
       role="complementary"
@@ -162,15 +171,35 @@ export function PreviewPanel() {
             )}
           </div>
 
-          <button
-            type="button"
-            aria-label="关闭预览"
-            title="关闭预览"
-            onClick={close}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
-          >
-            <X size={14} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {canToggleSource && (
+              <button
+                type="button"
+                aria-pressed={showSource}
+                aria-label={showSource ? '查看渲染效果' : '查看源码'}
+                title={showSource ? '查看渲染效果' : '查看源码'}
+                onClick={() => setShowSource((value) => !value)}
+                className={cn(
+                  'grid h-6 w-6 place-items-center rounded-md transition-colors',
+                  showSource
+                    ? 'bg-surface-hover text-fg'
+                    : 'text-fg-muted hover:bg-surface-hover hover:text-fg'
+                )}
+              >
+                <Code size={14} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-label="关闭预览"
+              title="关闭预览"
+              onClick={close}
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
+            >
+              <X size={14} />
+            </button>
+          </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-auto">
@@ -189,7 +218,7 @@ export function PreviewPanel() {
             </div>
           )}
 
-          {preview && <PreviewBody preview={preview} />}
+          {preview && <PreviewBody preview={preview} showSource={showSource} />}
           {diff && <DiffView diff={diff} />}
         </div>
       </div>
@@ -197,7 +226,7 @@ export function PreviewPanel() {
   )
 }
 
-function PreviewBody({ preview }: { preview: FilePreview }) {
+function PreviewBody({ preview, showSource }: { preview: FilePreview; showSource: boolean }) {
   if (preview.error) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
@@ -210,6 +239,11 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
         <p className="text-body-sm text-fg-muted">{preview.error}</p>
       </div>
     )
+  }
+
+  // 强制看源码时所有可读类型都走同一份正文视图
+  if (showSource && preview.content !== null) {
+    return <SourceBody preview={preview} />
   }
 
   // 页面与 PDF 走自定义协议加载：页面给脚本能力但不给 same-origin，
@@ -244,9 +278,14 @@ function PreviewBody({ preview }: { preview: FilePreview }) {
     )
   }
 
+  return <SourceBody preview={preview} />
+}
+
+/** 源码视图：等宽 + 保留换行，HTML 源码与纯文本都走这里 */
+function SourceBody({ preview }: { preview: FilePreview }) {
   return (
     <div className="p-3">
-      <pre className="whitespace-pre-wrap break-words font-mono text-meta leading-relaxed text-fg-muted">
+      <pre className="whitespace-pre-wrap break-words font-mono text-meta leading-relaxed text-fg">
         {preview.content}
       </pre>
       {preview.truncated && <TruncatedNote />}

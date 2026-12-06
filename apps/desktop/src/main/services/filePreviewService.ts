@@ -67,15 +67,24 @@ export async function buildFilePreview(input: {
       // 页面与 PDF 交给渲染进程用自定义协议加载；先把这个目录标记为可预览
       allowPreviewBase(dirname(target))
 
+      // HTML 额外给出源码，界面可以在渲染与源码之间切换。PDF 是二进制，没有源码可看。
+      let content: string | null = null
+      let truncated = false
+      if (kind === 'html') {
+        const raw = await readFile(target)
+        truncated = raw.length > MAX_TEXT_BYTES
+        content = (truncated ? raw.subarray(0, MAX_TEXT_BYTES) : raw).toString('utf8')
+      }
+
       return {
         path: target,
         name: basename(target),
         kind,
-        content: null,
+        content,
         dataUrl: null,
         url: buildPreviewUrl(target),
         size,
-        truncated: false,
+        truncated,
         error: null
       }
     }

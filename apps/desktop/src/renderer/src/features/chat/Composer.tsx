@@ -14,6 +14,7 @@ import { ImageLightbox } from '@renderer/components/ui/ImageLightbox'
 import { useChatStore } from '@renderer/stores/chat'
 import { useLayoutStore } from '@renderer/stores/layout'
 import { usePluginStore } from '@renderer/stores/plugin'
+import { usePreviewStore } from '@renderer/stores/preview'
 import { useProjectStore } from '@renderer/stores/project'
 import { useSkillStore } from '@renderer/stores/skill'
 import {
@@ -124,6 +125,7 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
     if (!targetProjectId) return null
     return state.projects.find((item) => item.id === targetProjectId)?.path ?? null
   })
+  const openPreview = usePreviewStore((state) => state.open)
 
   // 末尾以 / 开头的词就展开面板：允许先写内容再用斜杠挑命令/技能
   const slashToken = useMemo(() => {
@@ -714,8 +716,16 @@ export function Composer({ disabled, streaming, placeholder, onSend, onStop }: C
                   title={file.path}
                   className="flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-meta text-fg-muted"
                 >
-                  <FileText size={11} className="shrink-0" />
-                  <span className="max-w-[12rem] truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label="预览文件"
+                    title="点击预览"
+                    onClick={() => openPreview(file.path, projectPath)}
+                    className="flex min-w-0 items-center gap-1 transition-colors hover:text-fg"
+                  >
+                    <FileText size={11} className="shrink-0" />
+                    <span className="max-w-[12rem] truncate">{file.name}</span>
+                  </button>
                   <button
                     type="button"
                     aria-label="移除文件"
