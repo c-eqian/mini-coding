@@ -13,7 +13,7 @@ const DISABLED_KEY = 'plugins.disabled'
 const SEEDED_KEY = 'plugins.seeded'
 
 /** 示例的版本号：新增示例时递增，已有安装会补上缺的那几个 */
-const EXAMPLES_VERSION = 2
+const EXAMPLES_VERSION = 3
 const EXAMPLES_VERSION_KEY = 'plugins.examples-version'
 
 /** 插件是本地代码，体积上给一个上限，避免误选大文件 */

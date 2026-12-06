@@ -1,5 +1,5 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { utilityProcess, type UtilityProcess } from 'electron'
 import {
   BUILTIN_TOOLS,
@@ -37,10 +37,12 @@ const MAX_LOGS = 20
 /** 一般的宿主调用超时；工具执行给得更宽裕 */
 const REQUEST_TIMEOUT_MS = 20_000
 const TOOL_TIMEOUT_MS = 60_000
+/** execute 类工具可能跑很久，比如一整轮 e2e 测试 */
+const EXECUTE_TOOL_TIMEOUT_MS = 180_000
 /** 列目录返回的最大条目数，避免一个巨型目录把消息撑爆 */
 const MAX_DIR_ENTRIES = 500
-/** 插件执行命令的上限，与内置 run_command 保持一致 */
-const MAX_COMMAND_TIMEOUT_MS = 120_000
+/** 插件执行命令的上限；比工具超时略短，让命令先自行结束而不是被外层掐断 */
+const MAX_COMMAND_TIMEOUT_MS = 170_000
 
 const states = new Map<string, PluginRuntimeState>()
 const pending = new Map<
@@ -142,6 +144,8 @@ async function handleFileRequest(message: Record<string, unknown>): Promise<void
       return
     }
 
+    // 父目录不存在时自动创建，与内置 write_file 保持一致
+    await mkdir(dirname(target), { recursive: true })
     await writeFile(target, String(message.content ?? ''), 'utf8')
     reply(id, true, null)
   } catch (error) {
@@ -394,7 +398,8 @@ export function getPluginToolDefinitions(): ToolDefinition[] {
               args,
               workspaceRoot: context.workspaceRoot
             },
-            TOOL_TIMEOUT_MS
+            // 执行类工具常是跑测试、截图这类长任务，默认 60 秒不够用
+            tool.kind === 'execute' ? EXECUTE_TOOL_TIMEOUT_MS : TOOL_TIMEOUT_MS
           )
       })
     }

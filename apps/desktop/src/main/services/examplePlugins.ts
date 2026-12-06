@@ -15,7 +15,7 @@ export const EXAMPLE_PLUGINS: { fileName: string; content: string }[] = [
 module.exports = {
   name: '项目笔记',
   version: '1.0.0',
-  description: '把一句话追加到项目里的 NOTES.md，并提供一个统计条数的命令',
+  description: '把一句话记到项目里，并统计记了多少条',
 
   activate(api) {
     var FILE = 'NOTES.md'
@@ -82,7 +82,7 @@ module.exports = {
 module.exports = {
   name: '运行脚本',
   version: '1.0.0',
-  description: '只运行 package.json 里声明过的脚本，比任意命令更安全',
+  description: '只运行项目里已声明的脚本，比任意命令更安全',
 
   activate(api) {
     async function readScripts(ctx) {
@@ -102,7 +102,7 @@ module.exports = {
 
     api.registerTool({
       name: 'run_script',
-      description: '运行 package.json 中声明过的脚本，返回命令输出',
+      description: '运行项目里已声明的脚本，返回命令输出',
       kind: 'execute',
       parameters: {
         name: { type: 'string', description: '脚本名，例如 test、lint', required: true }
@@ -125,7 +125,7 @@ module.exports = {
 
     api.registerCommand({
       name: 'scripts',
-      description: '列出 package.json 里的脚本',
+      description: '列出项目里可运行的脚本',
       async run(args, ctx) {
         var scripts = await readScripts(ctx)
         var names = Object.keys(scripts)
@@ -153,7 +153,7 @@ module.exports = {
 module.exports = {
   name: '相关测试',
   version: '1.0.0',
-  description: '按命名约定推断改动文件对应的测试文件',
+  description: '按改动文件找出应该跑的测试',
 
   activate(api) {
     function splitPath(path) {
@@ -194,7 +194,7 @@ module.exports = {
 
     api.registerTool({
       name: 'affected_tests',
-      description: '给出这些源文件可能对应的测试文件（按常见命名约定推断，并确认文件存在）',
+      description: '给出这些源文件可能对应的测试文件',
       kind: 'read',
       parameters: {
         paths: { type: 'string', description: '逗号分隔的源文件路径', required: true }
@@ -229,6 +229,119 @@ module.exports = {
     })
 
     api.log('相关测试插件已就绪')
+  }
+}
+`
+  },
+  {
+    fileName: 'e2e.js',
+    content: `/**
+ * 示例插件：用项目里已装的 Playwright 跑测试并截图。
+ *
+ * 插件不替项目装依赖，所以先探测 Playwright 在不在，缺了就给一条可直接照做的安装命令。
+ * 截图落在项目内的 .mini-coding/screenshots/，与 .mini-coding/skills/ 同级。
+ * 注意工具只能把路径交给模型，模型看不到图片内容本身。
+ */
+module.exports = {
+  name: '自动化测试',
+  version: '1.0.0',
+  description: '自动跑页面测试，并把截图保存下来',
+
+  activate(api) {
+    var SHOT_DIR = '.mini-coding/screenshots'
+
+    /** Playwright 没装时返回安装提示，装了返回 null */
+    async function missingPlaywright(ctx) {
+      try {
+        await ctx.readFile('node_modules/@playwright/test/package.json')
+        return null
+      } catch (error) {
+        return '项目里没有 Playwright。先安装：\\n  pnpm add -D @playwright/test\\n  npx playwright install'
+      }
+    }
+
+    /** 把文件名收敛成安全的单段名字，避免带路径分隔符 */
+    function safeName(raw) {
+      var name = String(raw || '').trim().replace(/[\\\\/:*?"<>|]/g, '-')
+      return name || 'shot'
+    }
+
+    api.registerTool({
+      name: 'run_e2e',
+      description: '跑端到端测试，失败用例会自动留存截图',
+      kind: 'execute',
+      parameters: {
+        filter: { type: 'string', description: '只跑标题匹配的用例，留空跑全部' }
+      },
+      async run(args, ctx) {
+        var missing = await missingPlaywright(ctx)
+        if (missing) return missing
+
+        var filter = args.filter ? ' --grep "' + String(args.filter) + '"' : ''
+        var output = await ctx.runCommand('npx playwright test --reporter=line' + filter, {
+          timeoutMs: 160000
+        })
+
+        ctx.log('跑完 e2e：' + (args.filter || '全部用例'))
+        return output
+      }
+    })
+
+    api.registerTool({
+      name: 'screenshot',
+      description: '截取一个网页并保存成图片',
+      kind: 'execute',
+      parameters: {
+        url: { type: 'string', description: '要截的地址，例如 http://localhost:5173', required: true },
+        name: { type: 'string', description: '文件名，不带扩展名，留空用 url 推一个' }
+      },
+      async run(args, ctx) {
+        var missing = await missingPlaywright(ctx)
+        if (missing) return missing
+
+        var url = String(args.url || '').trim()
+        if (!/^https?:\\/\\//i.test(url)) {
+          return '只支持 http / https 地址：' + url
+        }
+
+        // ctx 没有建目录的能力，先写一个说明文件把目录带出来
+        await ctx.writeFile(SHOT_DIR + '/.gitkeep', '')
+
+        var target = SHOT_DIR + '/' + safeName(args.name) + '.png'
+
+        await ctx.runCommand(
+          'npx playwright screenshot --wait-for-timeout=1500 "' + url + '" "' + target + '"',
+          { timeoutMs: 120000 }
+        )
+
+        ctx.log('截图：' + url)
+        return '已保存 ' + target + '\\n模型看不到图片内容，这是给用户看的。'
+      }
+    })
+
+    api.registerCommand({
+      name: 'shots',
+      description: '列出已保存的截图',
+      async run(args, ctx) {
+        var entries
+        try {
+          entries = await ctx.listDir(SHOT_DIR)
+        } catch (error) {
+          return '还没有截图'
+        }
+
+        var files = entries.filter(function (entry) {
+          return !entry.directory && /\\.(png|jpe?g)$/i.test(entry.name)
+        })
+
+        if (files.length === 0) return '还没有截图'
+        return files.map(function (entry) {
+          return '- ' + SHOT_DIR + '/' + entry.name
+        }).join('\\n')
+      }
+    })
+
+    api.log('自动化测试插件已就绪')
   }
 }
 `
