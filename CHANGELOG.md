@@ -1,3 +1,17 @@
+## [1.2.4](https://github.com/c-eqian/mini-coding/compare/v1.2.3...v1.2.4) (2026-12-06)
+
+### Features
+
+* **chat:** 支持用户消息图片附件在气泡外独立展示 ([c1360bb](https://github.com/c-eqian/mini-coding/commit/c1360bb48f90d5720ad38f81e5267582d4ede790))
+* **plugin:** 新增自动化测试示例插件并延长执行类工具超时 ([2c5092b](https://github.com/c-eqian/mini-coding/commit/2c5092b21ef0f4075f0570be2bc1124fde2227fc))
+* **preview:** 支持预览面板切换源码视图并点击文件引用预览 ([1d761e5](https://github.com/c-eqian/mini-coding/commit/1d761e5dd0fa76f8094e3d8c5de67ae80a19cd0f))
+* **skill:** 支持读取外部工具技能目录并标记来源 ([df97795](https://github.com/c-eqian/mini-coding/commit/df977958b575207a7b8e19a6adc78d3a429f5af5))
+
+### Bug Fixes
+
+* **model:** 修复切换数据目录后模型密钥失效且无提示的问题 ([d9087ae](https://github.com/c-eqian/mini-coding/commit/d9087aee176fdbb9023d4fb424e69a7a025908a7))
+* **update:** 修复更新下载进度卡住与进度条失效问题 ([78a6d0f](https://github.com/c-eqian/mini-coding/commit/78a6d0fb77d7ea079c83990bcc3e6bca45bf66f1))
+
 ## [1.2.3](https://github.com/c-eqian/mini-coding/compare/v1.2.2...v1.2.3) (2026-12-05)
 
 ### Features
