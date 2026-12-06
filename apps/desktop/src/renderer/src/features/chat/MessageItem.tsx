@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { AlertCircle, FileText, History, RotateCcw, Square, Undo2 } from 'lucide-react'
-import { extractFileRefs, stripFileRefs, type Message } from '@mini-coding/shared'
+import {
+  extractFileRefs,
+  extractImageRefs,
+  stripFileRefs,
+  stripImageRefs,
+  type Message
+} from '@mini-coding/shared'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { CopyButton } from '@renderer/components/ui/CopyButton'
 import { exactTokens, formatTokens } from '@renderer/lib/format'
@@ -8,6 +14,7 @@ import type { ToolCallProgress, ToolCallStatus } from '@renderer/stores/chat'
 import { useChatStore } from '@renderer/stores/chat'
 import { usePreviewStore } from '@renderer/stores/preview'
 import { useProjectStore } from '@renderer/stores/project'
+import { AttachmentImage } from './AttachmentImage'
 import { Markdown } from './Markdown'
 import { PlanCard } from './PlanCard'
 import { ThinkingBlock } from './ThinkingBlock'
@@ -22,6 +29,11 @@ export type ToolResultMap = Map<string, Message>
 function fileNameOf(path: string): string {
   const clean = path.replace(/\/$/, '')
   return clean.slice(clean.lastIndexOf('/') + 1)
+}
+
+/** 去掉正文里的 @ 文件与图片引用，剩下的才是要显示的文本 */
+function stripAttachments(text: string): string {
+  return stripFileRefs(stripImageRefs(text)).trim()
 }
 
 interface MessageItemProps {
@@ -63,7 +75,10 @@ export function MessageItem({
 
   // 用户消息里的 @ 文件引用单独显示成 chip，正文只留其它内容
   const fileRefs = message.role === 'user' ? extractFileRefs(message.content) : []
-  const displayContent = fileRefs.length > 0 ? stripFileRefs(message.content) : message.content
+  // 图片引用也从正文里摘出来，和文件一起放到气泡外的附件区
+  const imageRefs = message.role === 'user' ? extractImageRefs(message.content) : []
+  const displayContent =
+    message.role === 'user' ? stripAttachments(message.content) : message.content
 
   // 这条用户消息那一回合留下的磁盘检查点；重试过多次时取最新的一条
   const checkpoint =
@@ -99,15 +114,22 @@ export function MessageItem({
         )}
 
         {/*
-          走 Markdown 而不是纯文本：粘贴的图片以 ![图片](attachments/…) 存在正文里，
-          直接输出字符就只是一串路径。纯文字消息的换行由 markdown-body 的
-          whitespace-pre-wrap 保留。
+          文字与附件分开：附件用中性底色放在气泡外，
+          挤在同一个浅蓝气泡里会糊成一片。
         */}
-        <div className="max-w-[85%] break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
-          {displayContent.trim() && <Markdown content={displayContent} inBubble />}
+        <div className="flex max-w-[85%] flex-col items-end gap-1.5">
+          {displayContent.trim() && (
+            <div className="break-words rounded-card rounded-br-sm bg-primary px-3.5 py-2.5 text-body text-primary-fg">
+              <Markdown content={displayContent} inBubble />
+            </div>
+          )}
 
-          {fileRefs.length > 0 && (
-            <div className={displayContent.trim() ? 'mt-1.5 flex flex-wrap gap-1' : 'flex flex-wrap gap-1'}>
+          {(imageRefs.length > 0 || fileRefs.length > 0) && (
+            <div className="flex flex-wrap items-start justify-end gap-1.5">
+              {imageRefs.map((ref) => (
+                <AttachmentImage key={ref} reference={ref} alt="附件图片" />
+              ))}
+
               {fileRefs.map((ref) => (
                 <button
                   key={ref}
@@ -115,7 +137,7 @@ export function MessageItem({
                   aria-label="预览文件"
                   title={ref}
                   onClick={() => openPreview(ref, workspaceRoot)}
-                  className="flex min-w-0 items-center gap-1 rounded border border-white/20 bg-black/20 px-1.5 py-0.5 text-meta text-primary-fg transition-colors hover:bg-black/30"
+                  className="flex min-w-0 items-center gap-1 rounded-md border border-border bg-surface-raised px-2 py-1 text-meta text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg"
                 >
                   <FileText size={11} className="shrink-0" />
                   <span className="max-w-[12rem] truncate">{fileNameOf(ref)}</span>

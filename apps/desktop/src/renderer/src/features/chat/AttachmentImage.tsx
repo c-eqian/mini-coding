@@ -67,7 +67,7 @@ export function AttachmentImage({ reference, alt }: AttachmentImageProps) {
         aria-label="查看大图"
         title="点击查看大图"
         onClick={() => setPreviewing(true)}
-        className="my-2 block overflow-hidden rounded-md border border-border transition-opacity hover:opacity-85"
+        className="block shrink-0 overflow-hidden rounded-md border border-border transition-opacity hover:opacity-85"
         style={{ height: THUMB_HEIGHT }}
       >
         <img src={src} alt={alt} className="h-full w-auto max-w-full object-contain" />
