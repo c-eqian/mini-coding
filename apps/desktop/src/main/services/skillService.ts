@@ -2,6 +2,7 @@ import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } fr
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { app, shell } from 'electron'
+import { parse as parseYaml } from 'yaml'
 import type {
   SetSkillEnabledInput,
   SkillIdInput,
@@ -43,16 +44,45 @@ export function projectSkillDirectory(projectPath: string): string {
 interface SkillLocation {
   source: SkillSource
   directory: string
+  /**
+   * 外部工具的技能目录（Claude Code、Cursor 等）。
+   * 这些目录归别的工具所有，这里只读：不给删除入口，也不往里写内置技能。
+   */
+  external?: boolean
+  /** 展示用的来源名称，比如「Claude Code」 */
+  label?: string
 }
+
+/**
+ * 项目里其他工具的技能目录。
+ * 认这些是为了让用户已有的技能包直接能用，不必再复制一份。
+ */
+const EXTERNAL_SKILL_DIRECTORIES: { path: string; label: string }[] = [
+  { path: '.claude/skills', label: 'Claude Code' },
+  { path: '.cursor/rules', label: 'Cursor' },
+  { path: '.windsurf/rules', label: 'Windsurf' }
+]
 
 function locations(projectPath: string | null | undefined): SkillLocation[] {
   const list: SkillLocation[] = [{ source: 'global', directory: globalSkillDirectory() }]
-  if (projectPath) list.push({ source: 'project', directory: projectSkillDirectory(projectPath) })
+  if (!projectPath) return list
+
+  list.push({ source: 'project', directory: projectSkillDirectory(projectPath) })
+
+  for (const external of EXTERNAL_SKILL_DIRECTORIES) {
+    list.push({
+      source: 'project',
+      directory: join(projectPath, external.path),
+      external: true,
+      label: external.label
+    })
+  }
+
   return list
 }
 
 interface ParsedSkill {
-  name: string | null
+  name: string
   description: string
   triggers: string[]
   instructions: string
@@ -60,8 +90,8 @@ interface ParsedSkill {
 
 /**
  * 解析 SKILL.md。
- * frontmatter 只支持扁平的 `key: value`，表达 name / description / triggers 足够了，
- * 复杂结构留给后续按需扩展。
+ * frontmatter 按 YAML 解析，兼容主流技能包里的多行块与数组写法；
+ * 解析不了就退回逐行读 key: value，至少让老文件继续可用。
  */
 function parseSkillFile(raw: string): ParsedSkill {
   const normalized = raw.replace(/\r\n/g, '\n')
@@ -72,24 +102,64 @@ function parseSkillFile(raw: string): ParsedSkill {
   const end = normalized.indexOf('\n---', 3)
   if (end < 0) throw new Error('frontmatter 缺少结束的 ---')
 
-  const attributes: Record<string, string> = {}
-  for (const line of normalized.slice(4, end).split('\n')) {
+  const attributes = readFrontmatter(normalized.slice(4, end))
+  const instructions = normalized.slice(end + 4).trim()
+
+  return {
+    name: readString(attributes.name),
+    description: readString(attributes.description),
+    triggers: readTriggers(attributes),
+    instructions
+  }
+}
+
+/** frontmatter 转成键值；YAML 不成立时退回平铺解析 */
+function readFrontmatter(block: string): Record<string, unknown> {
+  try {
+    const parsed = parseYaml(block)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+  } catch {
+    // 落到下面的逐行解析
+  }
+
+  const attributes: Record<string, unknown> = {}
+  for (const line of block.split('\n')) {
     const separator = line.indexOf(':')
     if (separator < 0) continue
 
     const key = line.slice(0, separator).trim()
     if (key) attributes[key] = line.slice(separator + 1).trim()
   }
+  return attributes
+}
 
-  return {
-    name: attributes.name ?? null,
-    description: attributes.description ?? '',
-    triggers: (attributes.triggers ?? '')
-      .split(/[,，]/)
-      .map((item) => item.trim())
-      .filter(Boolean),
-    instructions: normalized.slice(end + 4).trim()
+function readString(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return ''
+}
+
+/**
+ * 关键词来源。
+ * 主流技能包用 `triggers` 或 `when_to_use` 描述触发时机，
+ * 另外把 `description` 也当作检索词，避免只有说明的包在面板里搜不到。
+ */
+function readTriggers(attributes: Record<string, unknown>): string[] {
+  const collected: string[] = []
+
+  for (const key of ['triggers', 'when_to_use', 'whenToUse']) {
+    const value = attributes[key]
+    if (Array.isArray(value)) {
+      collected.push(...value.map((item) => readString(item)).filter(Boolean))
+    } else {
+      const text = readString(value)
+      if (text) collected.push(...text.split(/[,，]/))
+    }
   }
+
+  return [...new Set(collected.map((item) => item.trim()).filter(Boolean))]
 }
 
 function disabledIds(): Set<string> {
@@ -97,15 +167,19 @@ function disabledIds(): Set<string> {
   return new Set(Array.isArray(stored) ? stored : [])
 }
 
+/** 技能说明文件的候选名字，按顺序找第一个存在的 */
+const SKILL_FILE_CANDIDATES = [SKILL_FILE, 'README.md']
+
 async function readSkillFile(directory: string): Promise<string> {
-  try {
-    return await readFile(join(directory, SKILL_FILE), 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new Error(`缺少 ${SKILL_FILE}`)
+  for (const name of SKILL_FILE_CANDIDATES) {
+    try {
+      return await readFile(join(directory, name), 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
-    throw error
   }
+
+  throw new Error(`缺少 ${SKILL_FILE}`)
 }
 
 /** 内置技能的目录名，用来在列表里标出「内置」 */
@@ -121,21 +195,25 @@ async function scanLocation(location: SkillLocation, disabled: Set<string>): Pro
     const info = await stat(directory).catch(() => null)
     if (!info?.isDirectory()) continue
 
-    const id = `${location.source}:${entry}`
+    // 外部目录可能和项目技能同名，用来源前缀区分，避免 id 撞车
+    const prefix = location.external ? (location.label ?? 'external') : location.source
+    const id = `${prefix}:${entry}`
     const builtin = location.source === 'global' && BUILTIN_SKILL_DIRECTORIES.has(entry)
 
     try {
       const parsed = parseSkillFile(await readSkillFile(directory))
       skills.push({
         id,
-        name: parsed.name ?? entry,
+        name: parsed.name || entry,
         description: parsed.description,
         triggers: parsed.triggers,
         source: location.source,
         directory,
         builtin,
         enabled: !disabled.has(id),
-        error: null
+        error: null,
+        origin: location.label ?? null,
+        external: location.external === true
       })
     } catch (error) {
       // 坏掉的技能只标记出来，不影响其余技能与启动
@@ -148,7 +226,9 @@ async function scanLocation(location: SkillLocation, disabled: Set<string>): Pro
         directory,
         builtin,
         enabled: false,
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
+        origin: location.label ?? null,
+        external: location.external === true
       })
     }
   }
@@ -227,6 +307,7 @@ export function setSkillEnabled(input: SetSkillEnabledInput): void {
 export async function removeSkill(input: SkillIdInput): Promise<void> {
   const skill = await findSkill(input)
   if (!skill) throw new Error('技能不存在')
+  if (skill.external) throw new Error('这是其他工具的技能，只能在本应用里停用')
 
   await rm(skill.directory, { recursive: true, force: true })
 

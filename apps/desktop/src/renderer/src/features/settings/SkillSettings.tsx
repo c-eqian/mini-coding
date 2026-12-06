@@ -152,7 +152,7 @@ function SkillCard({ skill, onToggle, onReveal, onRemove }: SkillCardProps) {
           <div className="flex items-center gap-1.5">
             <span className="truncate text-body">{skill.name}</span>
             <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-meta text-fg-muted">
-              {skill.builtin ? '内置' : skill.source === 'global' ? '全局' : '项目'}
+              {skill.origin ?? (skill.builtin ? '内置' : skill.source === 'global' ? '全局' : '项目')}
             </span>
           </div>
           <p className="mt-0.5 truncate text-body-sm text-fg-muted" title={skill.directory}>
@@ -191,15 +191,18 @@ function SkillCard({ skill, onToggle, onReveal, onRemove }: SkillCardProps) {
           >
             <FolderOpen size={13} />
           </button>
-          <button
-            type="button"
-            aria-label={`删除技能 ${skill.name}`}
-            title="删除"
-            onClick={onRemove}
-            className="grid h-6 w-6 place-items-center rounded-md text-fg-muted transition-colors hover:bg-red-600 hover:text-white"
-          >
-            <Trash2 size={13} />
-          </button>
+          {/* 外部工具的技能目录归它自己管，这里只读，不给删除入口 */}
+          {!skill.external && (
+            <button
+              type="button"
+              aria-label={`删除技能 ${skill.name}`}
+              title="删除"
+              onClick={onRemove}
+              className="grid h-6 w-6 place-items-center rounded-md text-fg-muted transition-colors hover:bg-red-600 hover:text-white"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
         </div>
       </div>
 

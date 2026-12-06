@@ -19,7 +19,11 @@ export const skillViewSchema = z.object({
   builtin: z.boolean(),
   enabled: z.boolean(),
   /** 解析 SKILL.md 失败的原因；有值表示这条技能不可用 */
-  error: z.string().nullable()
+  error: z.string().nullable(),
+  /** 技能的来源标注，例如「Claude Code」；本应用自己的技能为 null */
+  origin: z.string().nullable(),
+  /** 外部工具目录里的技能只读，不给删除入口 */
+  external: z.boolean()
 })
 
 export type SkillView = z.infer<typeof skillViewSchema>

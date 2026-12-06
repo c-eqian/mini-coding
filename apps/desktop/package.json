@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "better-sqlite3": "^11.5.0",
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@mini-coding/agent-core": "workspace:*",
